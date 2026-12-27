@@ -1,0 +1,58 @@
+namespace passage
+
+/// Convert a fully mapped, open Temporal activity history to a checked Passage request.
+/// An unobserved start never implies a missing effect. Completion only counts
+/// when the operator explicitly binds Activity completion to provider acceptance.
+pub fn temporal_import(base: Request, mapping: TemporalMap, text: str) -> Request fails { Invalid } {
+    let scan = temporal_scan(text)?
+    if !scan.blockers.is_empty() { fail invalid(std.text.join(scan.blockers, ", ")) }
+    if !base.history.is_empty() { fail invalid("Temporal template must have empty history") }
+    if base.run != scan.run || mapping.run != scan.run || mapping.workflow != scan.workflow
+        || mapping.sha256 != scan.sha256 || mapping.events != scan.events {
+        fail invalid("history bytes, run or workflow do not match the approved mapping")
+    }
+    if mapping.activities.len() != scan.activities.len() || mapping.signals.len() != scan.signals.len() {
+        fail invalid("map every activity and signal exactly once")
+    }
+    if scan.activities.len() > 32 || scan.signals.len() > 4096 { fail invalid("history exceeds the Passage workflow bounds") }
+    let _ = planning_cut(base)?
+    let translated: Map<u64, Event> = []
+    let bound: Set<str> = []
+    for i in 0..scan.activities.len() {
+        let a = scan.activities[i]
+        let m = mapping.activities[i]
+        if a.scheduled != m.scheduled || a.id != m.id || a.name != m.name || !bound.insert(m.key.clone()) {
+            fail invalid("activity mapping mismatch or reused key at event ${a.scheduled}")
+        }
+        let effect = base.contracts[index_of(base, m.key)?]
+        if effect.body != m.body { fail invalid("body mapping mismatch for ${m.key}") }
+        if m.completion != "inspect" && m.completion != "attests" {
+            fail invalid("expected inspect or attests for ${m.key}")
+        }
+        if effect.mode == "single" && (a.maximum_attempts != 1 || a.attempt > 1) {
+            fail invalid("${m.key} can be retried by Temporal, single-shot safety is unproved")
+        }
+        translated.insert(a.scheduled, Event { kind: "send", key: m.key.clone(), value: m.body.clone() })
+        if a.terminal == 0 { continue }
+        if a.outcome == "completed" && m.completion == "attests" {
+            translated.insert(a.terminal, Event { kind: "ack", key: m.key.clone(), value: "temporal-event-${a.terminal}" })
+        } else if a.outcome == "timed-out" {
+            translated.insert(a.terminal, Event { kind: "timeout", key: m.key.clone(), value: "temporal-event-${a.terminal}" })
+        }
+        // An application failure or an opaque completion leaves the send open.
+    }
+    for i in 0..scan.signals.len() {
+        let signal = scan.signals[i]
+        let m = mapping.signals[i]
+        if m.event != signal.event || m.name != signal.name || (m.kind != "grant" && m.kind != "revoke") {
+            fail invalid("missing or misbound approval signal at event ${signal.event}")
+        }
+        translated.insert(signal.event, Event { kind: m.kind.clone(), key: m.key.clone(), value: m.rule.clone() })
+    }
+    let result = base.clone()
+    for i in 1..=scan.events {
+        if translated.lookup(i) is .Some(event) { result.history.push(event) }
+    }
+    let _ = planning_cut(result)?
+    result
+}

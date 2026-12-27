@@ -1,0 +1,46 @@
+{
+  "roster": "fe7b1ec18c0141b51cfc304ae563179c6b74c6da7ecb004ad2a7b91afb8298f5",
+  "revision": 0,
+  "entries": [
+    {
+      "run": "GPU-37",
+      "epoch": 19,
+      "request": "e8e199ace4b6fc9f2a3bb63c13f79e025c119cfe9c8d27b90a0d8c2c6a687a0f",
+      "seal": "",
+      "action": "seal",
+      "subject": "trainer-1",
+      "result": "sealed",
+      "evidence": "demo-GPU-37-0-sealed"
+    },
+    {
+      "run": "GPU-38",
+      "epoch": 19,
+      "request": "1a20855262d72e1c0dcb45de3c49c517c7d256f97c6fb33dbd01990c571c300d",
+      "seal": "",
+      "action": "seal",
+      "subject": "trainer-1",
+      "result": "sealed",
+      "evidence": "demo-GPU-38-0-sealed"
+    },
+    {
+      "run": "GPU-39",
+      "epoch": 19,
+      "request": "1f1d3c4a6fcc221bf1e5ccb87e27af950dae20850d0b9d74903fb1b071721a12",
+      "seal": "",
+      "action": "seal",
+      "subject": "trainer-1",
+      "result": "sealed",
+      "evidence": "demo-GPU-39-0-sealed"
+    },
+    {
+      "run": "GPU-40",
+      "epoch": 19,
+      "request": "a996e6c1901fa0dbcefac35a84ffb2a218e3414f970ffa848bef514159d242e4",
+      "seal": "",
+      "action": "seal",
+      "subject": "trainer-1",
+      "result": "sealed",
+      "evidence": "demo-GPU-40-0-sealed"
+    }
+  ]
+}

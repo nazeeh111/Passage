@@ -1,0 +1,46 @@
+{
+  "roster": "fe7b1ec18c0141b51cfc304ae563179c6b74c6da7ecb004ad2a7b91afb8298f5",
+  "revision": 1,
+  "entries": [
+    {
+      "run": "GPU-37",
+      "epoch": 19,
+      "request": "e8e199ace4b6fc9f2a3bb63c13f79e025c119cfe9c8d27b90a0d8c2c6a687a0f",
+      "seal": "demo-GPU-37-0-sealed",
+      "action": "ask",
+      "subject": "sealed-queue",
+      "result": "yes",
+      "evidence": "demo-GPU-37-1-yes"
+    },
+    {
+      "run": "GPU-38",
+      "epoch": 19,
+      "request": "1a20855262d72e1c0dcb45de3c49c517c7d256f97c6fb33dbd01990c571c300d",
+      "seal": "demo-GPU-38-0-sealed",
+      "action": "ask",
+      "subject": "sealed-queue",
+      "result": "unknown",
+      "evidence": "demo-GPU-38-1-unknown"
+    },
+    {
+      "run": "GPU-39",
+      "epoch": 19,
+      "request": "1f1d3c4a6fcc221bf1e5ccb87e27af950dae20850d0b9d74903fb1b071721a12",
+      "seal": "demo-GPU-39-0-sealed",
+      "action": "install",
+      "subject": "9c15407988ad66ba592d5d0fa5cef8cebe81874805698becad87a1f4c9cfb0a2",
+      "result": "installed",
+      "evidence": "demo-GPU-39-1-installed"
+    },
+    {
+      "run": "GPU-40",
+      "epoch": 19,
+      "request": "a996e6c1901fa0dbcefac35a84ffb2a218e3414f970ffa848bef514159d242e4",
+      "seal": "demo-GPU-40-0-sealed",
+      "action": "install",
+      "subject": "c3e662b06ab8a95bbfe696e29d2aa282ec7699a87371cccf015c370a57239fc7",
+      "result": "installed",
+      "evidence": "demo-GPU-40-1-installed"
+    }
+  ]
+}

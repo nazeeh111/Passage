@@ -1,0 +1,224 @@
+namespace examples
+
+// Direct enumeration of the two-job problem. Remove one physical probe on
+// an outage. Recompute indistinguishability on the surviving rows by direct
+// comparison, without using the compiler's bit sets, table or pair tests.
+priv fn outages_price(probes: Vec<passage.Probe>, worlds: Vec<u64>, reserve: u64) -> u64 {
+    if worlds.len() == 1 { return 0 }
+    let useful = false
+    for w in worlds {
+        if unique_world(probes, w) { useful = true }
+    }
+    if !useful { return 0 }
+    let best = std.u64.MAX
+    for q in probes {
+        let yes: Vec<u64> = []
+        let no: Vec<u64> = []
+        for w in worlds {
+            if observes(q, w) { yes.push(w) } else { no.push(w) }
+        }
+        if yes.is_empty() || no.is_empty() { continue }
+        let worst = std.num.max(outages_price(probes, yes, reserve), outages_price(probes, no, reserve))
+        if reserve > 0 {
+            let remaining: Vec<passage.Probe> = []
+            for sensor in probes { if sensor.name != q.name { remaining.push(sensor.clone()) } }
+            worst = std.num.max(worst, outages_price(remaining, worlds, reserve - 1))
+        }
+        best = std.num.min(best, worst + q.cost)
+    }
+    best
+}
+
+priv fn count_singles(probes: Vec<passage.Probe>) -> u64 {
+    let n: u64 = 0
+    for w in 0..4 {
+        if unique_world(probes, w) { n += 1 }
+    }
+    n
+}
+
+priv fn population(value: u64) -> u64 {
+    let n = value
+    let total: u64 = 0
+    while n > 0 {
+        total += n % 2
+        n /= 2
+    }
+    total
+}
+
+test "all 16 two-job probe inventories and all outage budgets match a direct minimax search" {
+    let catalog = adaptive()
+    for mask in 0..16 {
+        let r = adaptive()
+        r.probes.clear()
+        for j in 0..4 {
+            let unit: u64 = 1
+            if (mask & (unit << j)) == 0 { continue }
+            let q = catalog.probes[j].clone()
+            q.cost = 1 + (mask * (j + 2) + 2 * j) % 7
+            r.probes.push(q)
+        }
+        let impact = passage.impact(r)?
+        let threshold = r.probes.len() + 1
+        for reserve in 0..=r.probes.len() {
+            let expected = outages_price(r.probes, [0, 1, 2, 3], reserve)
+            let policy = passage.harden(r, reserve)?
+            let route = passage.route(r, policy, sealed(r))?
+            assert policy.price == expected
+            assert route.transferable_if_healthy == count_singles(r.probes)
+            let minimum: u64 = 4
+            let sets: u64 = 0
+            for removed in 0..16 {
+                if (removed & mask) != removed || population(removed) > reserve { continue }
+                sets += 1
+                let subset: Vec<passage.Probe> = []
+                for j in 0..4 {
+                    let unit: u64 = 1
+                    if ((removed ^ mask) & (unit << j)) != 0 { subset.push(catalog.probes[j].clone()) }
+                }
+                minimum = std.num.min(minimum, count_singles(subset))
+            }
+            if minimum < count_singles(r.probes) { threshold = std.num.min(threshold, reserve) }
+            assert route.minimum_transferable == minimum
+            assert route.scenarios == sets
+        }
+        assert impact.fragility.loss_possible == (threshold <= r.probes.len())
+        if impact.fragility.loss_possible { assert impact.fragility.minimum_outages == threshold }
+    }
+}
+
+test "contingency certificate checks every competitor and rejects forged prices, leaves and source drift" {
+    let r = adaptive()
+    let s = sealed(r)
+    let p = passage.harden(r, 1)?
+    let report = passage.route(r, p, s)?
+    assert report.always_transferable.len() == 4 && report.scenarios == 5
+    assert report.policy_cost == 11 && report.checked_states == 52
+    let bad = p.clone()
+    bad.price -= 1
+    bad.decisions[bad.decisions.len() - 1].price = bad.price
+    assert (try passage.route(r, bad, s)).is_err()
+    bad = p.clone()
+    bad.decisions[0].action = "review"
+    assert (try passage.route(r, bad, s)).is_err()
+    bad = p.clone()
+    bad.decisions[1] = p.decisions[0].clone()
+    assert (try passage.route(r, bad, s)).is_err()
+    bad = p.clone()
+    bad.decisions = bad.decisions.slice(1, p.decisions.len())
+    assert (try passage.route(r, bad, s)).is_err()
+    bad = p.clone()
+    bad.outages = 0
+    assert (try passage.route(r, bad, s)).is_err()
+    r.probes[0].cost += 1
+    assert (try passage.route(r, p, passage.snapshot(r))).is_err()
+}
+
+test "the worst path is realizable, charges failures and ends in a checked transfer" {
+    let r = adaptive()
+    let policy = passage.harden(r, 1)?
+    let s = sealed(r)
+    let start = passage.route(r, policy, s)?
+    for step in start.example_path {
+        let prior = passage.route(r, policy, s)?
+        assert prior.next_probe == step.probe
+        if step.result != "unknown" {
+            for sensor in r.probes {
+                if sensor.name == step.probe { assert observes(sensor, start.example_world) == (step.result == "yes") }
+            }
+        }
+        s.readings.push(observation(step.probe, step.result))
+        let after = passage.route(r, policy, s)?
+        assert after.spent + after.worst_remaining == policy.price
+    }
+    let decision = passage.route(r, policy, s)?
+    assert decision.action == "install" && decision.spent == policy.price
+    let session = passage.recover(r, passage.stage(r, s)?)?
+    assert session.command().action == "transfer"
+    let zero = passage.harden(r, 0)?
+    assert (try passage.route(r, zero, s)).is_err()
+    s.readings = [observation("any", "yes")]
+    assert (try passage.route(r, policy, s)).is_err()
+    assert passage.assess(r, s)?.action == "ask"
+}
+
+test "ambiguous or retrospectively invalid histories still hold when observation is unavailable" {
+    for name in ["gpu", "strict", "overlap", "partial", "collision"] {
+        let r = sample(name)?
+        let policy = passage.harden(r, 1)?
+        let s = sealed(r)
+        let initial = passage.route(r, policy, s)?
+        assert initial.minimum_transferable == 0
+        s.readings.push(observation(initial.next_probe, "unknown"))
+        let final = passage.route(r, policy, s)?
+        assert final.action == "review"
+        assert (try passage.stage(r, s)).is_err()
+    }
+}
+
+test "equal-price replicas are interchangeable choices and can fail separately" {
+    let r = mirrors()
+    let p = passage.harden(r, 2)?
+    let s = sealed(r)
+    let initial = passage.route(r, p, s)?
+    assert p.price == 8
+    assert initial.scenarios == 79
+    assert initial.minimum_transferable == 0 && initial.transferable_if_healthy == 64
+    assert p.decisions.len() < 18000
+    s.readings.push(observation(initial.next_probe, "unknown"))
+    let second = passage.route(r, p, s)?
+    assert second.transferable_now == 64
+    assert second.next_probe != initial.next_probe
+    let different = adaptive()
+    different.probes = [
+        passage.Probe { name: "primary", keys: ["A"], threshold: 1, cost: 10 }
+        passage.Probe { name: "mirror", keys: ["A"], threshold: 1, cost: 1 }
+        passage.Probe { name: "other", keys: ["B"], threshold: 1, cost: 1 }
+    ]
+    assert passage.harden(different, 0)?.price == 2
+}
+
+test "coverage is maximal separately for each failure, even when no history always transfers" {
+    let r = adaptive()
+    r.probes = r.probes.slice(0, 3)
+    let p = passage.harden(r, 1)?
+    let report = passage.route(r, p, sealed(r))?
+    assert report.minimum_transferable == 2 && report.always_transferable.is_empty()
+    assert report.policy_cost == 3 && report.transferable_if_healthy == 4
+    let d = passage.outages(r)?
+    assert d.hardened.transfers == 10 && d.hardened.holds == 6
+    assert d.reactive.transfers == d.hardened.transfers
+    for failure in r.probes {
+        let moved: u64 = 0
+        for item in d.rows {
+            if item.unavailable == failure.name && item.hardened.transferable { moved += 1 }
+        }
+        assert moved == 2
+    }
+    // Remove only the failed-first alternative of an unchosen root probe.
+    let other = if report.next_probe == r.probes[0].name { 2 } else { 1 }
+    let good = p.decisions.clone()
+    p.decisions.clear()
+    for node in good {
+        if node.worlds != 15 || node.down != other { p.decisions.push(node.clone()) }
+    }
+    assert p.decisions.len() + 1 == good.len()
+    assert (try passage.route(r, p, sealed(r))).is_err()
+}
+
+test "every adaptive single-outage decision leads to a replayable checked transfer" {
+    let r = adaptive()
+    let d = passage.outages(r)?
+    assert d.rows.len() == 20
+    assert d.compiled.transfers == 12 && d.reactive.transfers == 20 && d.hardened.transfers == 20
+    assert d.hardened.worst_cost == 11
+    for row in d.rows {
+        let s = sealed(r)
+        for answer in row.hardened.path { s.readings.push(observation(answer.probe, answer.result)) }
+        let journal = passage.stage(r, s)?
+        let session = passage.recover(r, journal)?
+        respond_to(mut session, "installed")?
+        assert session.state().completed() == row.world
+    }
+}

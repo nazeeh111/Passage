@@ -204,6 +204,7 @@ priv fn fixed(c: Cut, p: Partition) -> u64 {
 
 /// Compile version pair + log + effect contracts to a portable contingent program.
 pub fn synthesize(c: Cut) -> Program fails { Invalid } {
+    if c.worlds.is_empty() { fail invalid("use assess and stage for a factored cut") }
     let p = partition(c)
     let root = universe(c.worlds.len())
     let memo: Map<u64, Choice> = []

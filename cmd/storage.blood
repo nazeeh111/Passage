@@ -2,12 +2,44 @@ namespace passage_cli
 
 priv const MAX_FILE: u64 = 8388608
 
+// An encoded reply has six command token fields, two small enums, two
+// decimal u64s and one evidence token. All tokens are ASCII and at most
+// 128 bytes. 2048 also covers syntax and the separating comma.
+priv const APPEND_BYTES: u64 = 2048
+
+/// A prepared effect must always have room for a restart marker or submitted
+/// outcome, inspection, and late resolution. Charge this headroom to every
+/// in-flight installation, including during unrelated rollout updates.
+priv fn recovery_space(j: passage.Journal) -> u64 {
+    if j.records.is_empty() { return 0 }
+    let last = j.records[j.records.len() - 1]
+    if last.result == "prepared" { return 3 * APPEND_BYTES }
+    if last.command.action == "submit" && last.result != "accepted" { return 2 * APPEND_BYTES }
+    if last.command.action == "inspect" {
+        if last.result == "unknown" { return APPEND_BYTES }
+        if last.result == "retry" || last.result == "crash" { return 2 * APPEND_BYTES }
+    }
+    0
+}
+
+priv fn encode_journal(j: passage.Journal, limit: u64) -> str fails { passage.Invalid } {
+    let text = std.json.encode(j)
+    if text.len() + recovery_space(j) > limit {
+        fail bad("journal has insufficient recovery space, no new command was issued")
+    }
+    text
+}
+
 priv fn bad(message: str) -> passage.Invalid { passage.Invalid { message: message.clone() } }
 
-priv fn read<T: std.Json>(path: str) -> T needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+priv fn read_text(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
     let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_FILE)?
     let text = bytes.to_str() catch { std.Malformed { .. } => fail bad("expected UTF-8 in $path") }
-    passage.decode<T>(text)?
+    text
+}
+
+priv fn read<T: std.Json>(path: str) -> T needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    passage.decode<T>(read_text(path)?)?
 }
 
 @derive(std.Json)
@@ -32,8 +64,7 @@ priv fn status(s: passage.Session) -> str {
 /// directory and cooperative locking. Check the visible bytes before replying.
 priv fn publish(path: str, s: passage.Session) -> str needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
     let j = s.journal()
-    let bytes = std.json.encode(j)
-    if bytes.len() > MAX_FILE { fail bad("journal exceeds 8 MiB") }
+    let bytes = encode_journal(j, MAX_FILE)?
     std.sys.Fs.write_durable(path, bytes, .Stable)?
     if read<passage.Journal>(path)? != j { fail bad("journal readback mismatch") }
     status(s)

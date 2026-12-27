@@ -1,0 +1,303 @@
+namespace passage
+
+/// Structural facts only. Never include inputs, results, signal payloads or worker identities.
+@derive(Eq, std.Json)
+pub struct Activity {
+    pub scheduled: u64
+    pub id: str
+    pub name: str
+    pub maximum_attempts: u64
+    pub started: u64 = 0
+    pub attempt: u64 = 0
+    pub terminal: u64 = 0
+    pub outcome: str = "pending"
+}
+
+@derive(Eq, std.Json)
+pub struct Signal { pub event: u64, pub name: str }
+
+@derive(Eq, std.Json)
+pub struct TemporalScan {
+    pub sha256: str
+    pub run: str
+    pub workflow: str
+    pub events: u64
+    pub closed: bool
+    pub activities: Vec<Activity>
+    pub signals: Vec<Signal>
+    pub blockers: Vec<str>
+}
+
+@derive(Eq, std.Json)
+pub struct ActivityMap {
+    pub scheduled: u64
+    pub id: str
+    pub name: str
+    pub key: str
+    pub body: str
+    pub completion: str
+}
+
+@derive(Eq, std.Json)
+pub struct SignalMap {
+    pub event: u64
+    pub name: str
+    pub kind: str
+    pub key: str
+    pub rule: str
+}
+
+/// One entry per schedule and signal, in the exact source order. The digest
+/// binds operator assertions to the export, including its opaque payload bytes.
+@derive(Eq, std.Json)
+pub struct TemporalMap {
+    pub sha256: str
+    pub run: str
+    pub workflow: str
+    pub events: u64
+    pub activities: Vec<ActivityMap>
+    pub signals: Vec<SignalMap>
+}
+
+pub fn temporal_draft(scan: TemporalScan) -> TemporalMap {
+    let draft = TemporalMap {
+        sha256: scan.sha256.clone(), run: scan.run.clone(), workflow: scan.workflow.clone()
+        events: scan.events, activities: [], signals: []
+    }
+    for a in scan.activities {
+        draft.activities.push(ActivityMap {
+            scheduled: a.scheduled, id: a.id.clone(), name: a.name.clone()
+            key: "", body: "", completion: "inspect"
+        })
+    }
+    for s in scan.signals {
+        draft.signals.push(SignalMap { event: s.event, name: s.name.clone(), kind: "", key: "", rule: "" })
+    }
+    draft
+}
+
+// Temporal exports use both protobuf enum names and the older PascalCase
+// spellings. Only a finite set of event types has operational semantics.
+priv fn temporal_kind(name: str) -> str {
+    match name {
+        "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED" | "WorkflowExecutionStarted" => "start"
+        "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED" | "WorkflowTaskScheduled" => "task"
+        "EVENT_TYPE_WORKFLOW_TASK_STARTED" | "WorkflowTaskStarted" => "task"
+        "EVENT_TYPE_WORKFLOW_TASK_COMPLETED" | "WorkflowTaskCompleted" => "task"
+        "EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT" | "WorkflowTaskTimedOut" => "task"
+        "EVENT_TYPE_WORKFLOW_TASK_FAILED" | "WorkflowTaskFailed" => "task-failed"
+        "EVENT_TYPE_WORKFLOW_EXECUTION_SIGNALED" | "WorkflowExecutionSignaled" => "signal"
+        "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED" | "ActivityTaskScheduled" => "scheduled"
+        "EVENT_TYPE_ACTIVITY_TASK_STARTED" | "ActivityTaskStarted" => "started"
+        "EVENT_TYPE_ACTIVITY_TASK_COMPLETED" | "ActivityTaskCompleted" => "completed"
+        "EVENT_TYPE_ACTIVITY_TASK_FAILED" | "ActivityTaskFailed" => "failed"
+        "EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT" | "ActivityTaskTimedOut" => "timed-out"
+        "EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED" | "WorkflowExecutionCompleted" => "closed"
+        "EVENT_TYPE_WORKFLOW_EXECUTION_FAILED" | "WorkflowExecutionFailed" => "closed"
+        "EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED" | "WorkflowExecutionCanceled" => "closed"
+        "EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED" | "WorkflowExecutionTerminated" => "closed"
+        "EVENT_TYPE_WORKFLOW_EXECUTION_CONTINUED_AS_NEW" | "WorkflowExecutionContinuedAsNew" => "closed"
+        "EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT" | "WorkflowExecutionTimedOut" => "closed"
+        _ => "unsupported"
+    }
+}
+
+priv fn natural(v: std.json.Cursor) -> u64 fails { Invalid, std.json.Bad } {
+    if v.kind()? is .Number { return v.as_u64()? }
+    let raw = v.as_str()?
+    if raw.is_empty() || raw.len() > 20 { fail invalid("invalid Temporal event number") }
+    for c in raw.chars() {
+        if c < '0' || c > '9' { fail invalid("non-decimal Temporal event number") }
+    }
+    std.num.parse_u64(raw) catch { _ => fail invalid("Temporal event number overflow") }
+}
+
+priv fn optional_number(c: std.json.Cursor, field: str) -> u64 fails { Invalid, std.json.Bad } {
+    if c.get_field(field)? is .Some(value) { return natural(value)? }
+    0
+}
+
+priv fn no_duplicates(v: std.json.Cursor, depth: u64) fails { Invalid, std.json.Bad } {
+    if depth > 64 { fail invalid("history JSON too deeply nested") }
+    let node = v
+    let kind = v.kind()?
+    if kind is .Object {
+        let keys: Set<str> = []
+        while node.next_field()? is .Some(entry) {
+            if !keys.insert(entry.key_str()?) { fail invalid("duplicate JSON field in Temporal history") }
+            no_duplicates(entry.value, depth + 1)?
+        }
+    } else if kind is .Array {
+        while node.next_elem()? is .Some(value) { no_duplicates(value, depth + 1)? }
+    }
+}
+
+priv fn activity_attrs(kind: str) -> str {
+    match kind {
+        "started" => "activityTaskStartedEventAttributes"
+        "completed" => "activityTaskCompletedEventAttributes"
+        "failed" => "activityTaskFailedEventAttributes"
+        _ => "activityTaskTimedOutEventAttributes"
+    }
+}
+
+// Enforce the HistoryEvent oneof. A mislabeled or second attributes
+// object must not hide a scheduled effect behind workflow bookkeeping.
+priv fn expected_attrs(name: str, kind: str) -> str {
+    match kind {
+        "start" => "workflowExecutionStartedEventAttributes"
+        "signal" => "workflowExecutionSignaledEventAttributes"
+        "task-failed" => "workflowTaskFailedEventAttributes"
+        "scheduled" => "activityTaskScheduledEventAttributes"
+        "task" => match name {
+            "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED" | "WorkflowTaskScheduled" => "workflowTaskScheduledEventAttributes"
+            "EVENT_TYPE_WORKFLOW_TASK_STARTED" | "WorkflowTaskStarted" => "workflowTaskStartedEventAttributes"
+            "EVENT_TYPE_WORKFLOW_TASK_COMPLETED" | "WorkflowTaskCompleted" => "workflowTaskCompletedEventAttributes"
+            _ => "workflowTaskTimedOutEventAttributes"
+        }
+        _ => activity_attrs(kind)
+    }
+}
+
+priv fn event_shape(v: std.json.Cursor, name: str, kind: str, id: u64) fails { Invalid, std.json.Bad } {
+    if kind == "unsupported" || kind == "closed" { return }
+    let expected = expected_attrs(name, kind)
+    let row = v
+    let found = false
+    while row.next_field()? is .Some(field) {
+        let key = field.key_str()?
+        if key == expected {
+            if !(field.value.kind()? is .Object) { fail invalid("expected an attributes object at event $id") }
+            found = true
+            continue
+        }
+        if key == "eventId" || key == "eventType" || key == "eventTime" || key == "version" || key == "taskId"
+            || key == "workerMayIgnore" || key == "userMetadata" || key == "links" || key == "principal" { continue }
+        fail invalid("unexpected or mismatched HistoryEvent field at event $id")
+    }
+    if !found { fail invalid("missing $expected at event $id") }
+}
+
+priv fn lower_initial(key: str) -> bool {
+    for c in key.chars() { return c >= 'a' && c <= 'z' }
+    false
+}
+
+priv fn canonical_fields(v: std.json.Cursor, id: u64) fails { Invalid, std.json.Bad } {
+    let row = v
+    while row.next_field()? is .Some(field) {
+        let key = field.key_str()?
+        if key.is_empty() || key.contains("_") || !lower_initial(key) {
+            fail invalid("expected lowerCamelCase protobuf fields at event $id")
+        }
+    }
+}
+
+priv fn scan_activity(mut scan: TemporalScan, mut indexes: Map<u64, u64>, v: std.json.Cursor, kind: str)
+    fails { Invalid, std.json.Bad } {
+    let id = scan.events
+    if kind == "scheduled" {
+        let row = v.field("activityTaskScheduledEventAttributes")?
+        let name = row.field("activityType")?.field("name")?.as_str()?
+        let activity = row.field("activityId")?.as_str()?
+        if name.is_empty() || activity.is_empty() { fail invalid("empty activity at event $id") }
+        let limit: u64 = 0
+        if row.get_field("retryPolicy")? is .Some(retry) {
+            canonical_fields(retry, id)?
+            limit = optional_number(retry, "maximumAttempts")?
+        }
+        indexes.insert(id, scan.activities.len())
+        scan.activities.push(Activity { scheduled: id, id: activity, name, maximum_attempts: limit })
+        return
+    }
+    let row = v.field(activity_attrs(kind))?
+    let scheduled = natural(row.field("scheduledEventId")?)?
+    let .Some(i) = indexes.lookup(scheduled) else { fail invalid("orphan activity event $id") }
+    let activity = scan.activities[i].clone()
+    if activity.terminal != 0 { fail invalid("activity already closed at event $id") }
+    if kind == "started" {
+        if activity.started != 0 { fail invalid("multiple recorded starts at event $id") }
+        activity.started = id
+        activity.attempt = optional_number(row, "attempt")?
+        if activity.maximum_attempts > 0 && activity.attempt > activity.maximum_attempts {
+            fail invalid("retry count contradicts scheduled limit at event $id")
+        }
+    } else {
+        let started = optional_number(row, "startedEventId")?
+        if started != activity.started || (kind == "completed" && started == 0) {
+            fail invalid("activity start reference mismatch at event $id")
+        }
+        activity.terminal = id
+        activity.outcome = kind.clone()
+    }
+    scan.activities[i] = activity
+}
+
+priv fn inspect_history(text: str) -> TemporalScan fails { Invalid, std.json.Bad } {
+    if text.len() > 8388608 { fail invalid("Temporal export exceeds 8 MiB") }
+    let stream = std.json.Cursor.new(text)
+    let .Some(root) = stream.next_doc()? else { fail invalid("empty Temporal export") }
+    if stream.next_doc()?.is_some() { fail invalid("multiple JSON documents") }
+    no_duplicates(root, 0)?
+    let envelope = root
+    while envelope.next_field()? is .Some(field) {
+        let name = field.key_str()?
+        if name == "events" { continue }
+        if name == "nextPageToken" && field.value.as_str()?.is_empty() { continue }
+        fail invalid("expected one complete Temporal History object without pagination")
+    }
+    let events = root.field("events")?
+    let scan = TemporalScan {
+        sha256: fingerprint(text), run: "", workflow: "", events: 0
+        closed: false, activities: [], signals: [], blockers: []
+    }
+    let indexes: Map<u64, u64> = []
+    while events.next_elem()? is .Some(v) {
+        scan.events += 1
+        let id = natural(v.field("eventId")?)?
+        if id != scan.events || id > 50000 { fail invalid("expected contiguous history at event ${scan.events} (limit 50000)") }
+        if scan.closed { fail invalid("trailing event after closed workflow") }
+        let name = v.field("eventType")?.as_str()?
+        let kind = temporal_kind(name)
+        event_shape(v, name, kind, id)?
+        if kind != "closed" && kind != "unsupported" { canonical_fields(v.field(expected_attrs(name, kind))?, id)? }
+        if (kind == "start") != (id == 1) { fail invalid("expected a single WorkflowExecutionStarted at event 1") }
+        if kind == "start" {
+            let row = v.field("workflowExecutionStartedEventAttributes")?
+            scan.workflow = row.field("workflowType")?.field("name")?.as_str()?
+            scan.run = row.str_or("originalExecutionRunId", "")?
+            if !token(scan.run) || scan.workflow.is_empty() { scan.blockers.push("missing or invalid original run identity") }
+            let first = row.str_or("firstExecutionRunId", "")?
+            if (!first.is_empty() && first != scan.run) || !row.str_or("continuedExecutionRunId", "")?.is_empty()
+                || !row.str_or("cronSchedule", "")?.is_empty() || optional_number(row, "attempt")? > 1 {
+                scan.blockers.push("run chain, retry or cron requires a separate adapter")
+            }
+        } else if kind == "closed" {
+            scan.closed = true
+            scan.blockers.push("workflow is already closed")
+        } else if kind == "signal" {
+            let name = v.field("workflowExecutionSignaledEventAttributes")?.field("signalName")?.as_str()?
+            if name.is_empty() { fail invalid("empty signal at event $id") }
+            scan.signals.push(Signal { event: id, name })
+        } else if kind == "task-failed" {
+            let row = v.field("workflowTaskFailedEventAttributes")?
+            let cause = row.str_or("cause", "")?
+            if cause.is_empty() { scan.blockers.push("missing workflow task failure cause at event $id") }
+            if cause == "WORKFLOW_TASK_FAILED_CAUSE_RESET_WORKFLOW" || cause == "ResetWorkflow" {
+                scan.blockers.push("reset workflow at event $id")
+            }
+        } else if kind == "unsupported" {
+            scan.blockers.push("unsupported event $id")
+        } else if kind != "task" { scan_activity(mut scan, mut indexes, v, kind)? }
+    }
+    if scan.events == 0 { fail invalid("no Temporal history events") }
+    scan
+}
+
+/// Parse Temporal History JSON without SDK, network or payload decoding.
+pub fn temporal_scan(text: str) -> TemporalScan fails { Invalid } {
+    inspect_history(text) catch {
+        std.json.Bad { at, .. } => fail invalid("malformed Temporal history near byte $at")
+        _ => ?
+    }
+}

@@ -117,8 +117,8 @@ priv fn validate(r: Request) fails { Invalid } {
         fail invalid("expected two distinct workflow versions")
     }
     if r.policy != "prospective" && r.policy != "strict" { fail invalid("unknown approval policy") }
-    if r.contracts.is_empty() || r.contracts.len() > 32 || r.history.len() > 4096 || r.probes.len() > 12 {
-        fail invalid("bounds: 1..32 contracts, 4096 events, 12 probes")
+    if r.contracts.is_empty() || r.contracts.len() > 32 || r.history.len() > 4096 || r.probes.len() > 48 {
+        fail invalid("bounds: 1..32 contracts, 4096 events, 48 probes")
     }
     let keys: Vec<str> = []
     for c in r.contracts {
@@ -161,6 +161,9 @@ pub struct Rule { pub key: str, pub gate: str }
 pub fn Cut.request(c: Cut) -> view Request { c.source }
 pub fn Cut.completed(c: Cut) -> u64 { c.done }
 pub fn Cut.unknown(c: Cut) -> u64 { c.uncertain }
+/// Guarded installations are checked from predicate bounds and have no
+/// enumerated world vector. Use assess on their original request.
+pub fn Cut.enumerated(c: Cut) -> bool { !c.worlds.is_empty() }
 pub fn Cut.worlds(c: Cut) -> [u64] { c.worlds.view_of() }
 pub fn Cut.obligations(c: Cut) -> u64 { c.all }
 pub fn Cut.retained(c: Cut) -> u64 { c.old & (c.all ^ c.target) }

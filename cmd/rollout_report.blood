@@ -1,0 +1,58 @@
+namespace passage_cli
+
+priv fn row_detail(row: passage.RunStatus) -> str {
+    let a = row.assessment
+    let style = if row.installed { "go" } else { "hold" }
+    let s = "<details><summary><span class='$style'>${row.run} · ${a.action}</span> &nbsp; ${guidance(row)}</summary>"
+    s.push("<p>Epoch ${row.epoch} · ${a.transferable} of ${a.possible} remaining histories can transfer.</p>")
+    if row.target is .Some(live) {
+        s.push("<p><strong>Target revision ${live.revision}</strong> · Completed [${labels(live.completed)}] · Pending [${labels(live.pending)}]</p>")
+        if !live.reason.is_empty() { s.push("<aside><strong>${escape(live.reason)}</strong></aside>") }
+    }
+    s.push("<table><caption>Evidence at handoff</caption><tbody>")
+    s.push("<tr><th>Confirmed</th><td>${labels(a.confirmed)}</td></tr>")
+    s.push("<tr><th>Open sends</th><td>${labels(a.unresolved)}</td></tr>")
+    s.push("<tr><th>Pending</th><td>${labels(a.pending)}</td></tr>")
+    s.push("<tr><th>Old-only obligations</th><td>${labels(row.retained)}</td></tr>")
+    s.push("<tr><th>Keyed retries</th><td>${labels(a.ensure)}</td></tr>")
+    let rules: Vec<str> = []
+    for rule in a.missing_gates { rules.push("${rule.key} / ${rule.gate}") }
+    s.push("<tr><th>Approvals if pending</th><td>${labels(rules)}</td></tr>")
+    s.push("<tr><th>Evidence retained</th><td>${labels(a.support)}</td></tr>")
+    s.push("<tr><th>Unavailable</th><td>${labels(a.unavailable)}</td></tr>")
+    s.push("<tr><th>Query cost</th><td>${row.cost_spent} attempted · ${a.support_cost} retained · ${a.worst_additional_cost} remaining in the worst case</td></tr>")
+    s.push("</tbody></table></details>")
+    s
+}
+
+priv fn rollout_report(d: passage.Dashboard) -> str {
+    let text = styles().replace("Migration review", "Rollout review")
+    let admission = if d.admission_closed { "closed" } else { "open" }
+    text.push("<div class='meta'><b>${d.old} → ${d.next}</b> / REVISION ${d.revision}</div>")
+    if d.may_retire { text.push("<h1 class='go'>Ready to retire ${d.old}</h1>") }
+    else { text.push("<h1>Keep ${d.old} available</h1>") }
+    text.push("<p>Admission is $admission. The target owns <strong>${d.installed} of ${d.runs}</strong> runs. Each remaining run needs a durable installation before the generation can retire.</p>")
+    text.push("<dl><div><dt>Need a seal</dt><dd>${d.waiting_for_seal}</dd></div>")
+    text.push("<div><dt>Probe next</dt><dd>${d.waiting_for_evidence}</dd></div>")
+    text.push("<div><dt>Ready to install</dt><dd>${d.ready}</dd></div>")
+    text.push("<div><dt>Manual review</dt><dd>${d.manual_review}</dd></div></dl>")
+    text.push("<p><strong>${d.completed} completed</strong> · ${d.target_holds} held by the target</p>")
+    text.push("<p>Spent <strong>${d.cost_spent}</strong> on recorded probe attempts. Up to <strong>${d.worst_additional_cost}</strong> additional query units across the current menu. Unknown answers may change the plan.</p>")
+    let phases: Vec<str> = ["review", "ask", "seal", "install", "installed"]
+    let titles: Vec<str> = ["Resolve uncertainty", "Read evidence", "Seal old writers", "Install residuals", "Transferred"]
+    for i in 0..phases.len() {
+        let heading = false
+        for row in d.rows {
+            if row.assessment.action != phases[i] { continue }
+            if !heading {
+                text.push("<section><h2>${titles[i]}</h2>")
+                heading = true
+            }
+            text.push(row_detail(row))
+        }
+        if heading { text.push("</section>") }
+    }
+    text.push("<aside><strong>Ownership at handoff</strong><p>Installation preserves a residual. The target may still be executing it. Run the gate on the current journal before acting.</p></aside>")
+    text.push("<footer><span>PASSAGE / OFFLINE REPORT</span><span>${d.runs} RUNS · REVISION ${d.revision}</span></footer></main></body></html>")
+    text
+}

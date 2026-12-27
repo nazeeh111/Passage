@@ -1,0 +1,291 @@
+namespace passage
+
+/// A concrete worst-cost continuation. These are hypothetical observations,
+/// never receipts. The witness also names a full acceptance mask that can
+/// yield every yes/no on the path.
+@derive(Eq, std.Json)
+pub struct Hypothesis {
+    pub probe: str
+    pub result: str
+}
+
+@derive(Eq, std.Json)
+pub struct Route {
+    pub request: str
+    pub budget: u64
+    pub scenarios: u64
+    pub worlds: u64
+    pub transferable_if_healthy: u64
+    pub minimum_transferable: u64
+    pub always_transferable: Vec<u64>
+    pub worst_outage_set: Vec<str>
+    pub minimum_worst: u64
+    pub ceiling: u64
+    pub policy_cost: u64
+    pub spent: u64
+    pub worst_remaining: u64
+    pub possible_now: u64
+    pub transferable_now: u64
+    pub action: str
+    pub next_probe: str
+    pub example_world: u64
+    pub example_path: Vec<Hypothesis>
+    pub example_action: str
+    pub checked_states: u64
+    pub checked_allocations: u64
+    pub total_cost: Option<u64>
+}
+
+priv struct PolicyAudit {
+    priv healthy: u64
+    priv columns: Vec<u64>
+    priv conflicts: Vec<u64>
+    priv admitted: Map<u64, u64>
+    priv indexes: Map<Problem, u64>
+    priv alternatives: Vec<Vec<Alternative>>
+    priv budgets: Map<Allowance, u64>
+}
+
+/// Compute admissibility independently of the synthesizer. Use sink removal
+/// and pairwise tests from translation validation. An unsplittable conflict
+/// invalidates the entire class, including any compatible bystanders.
+priv fn menus(c: Cut, limit: u64, mut report: Route) -> PolicyAudit {
+    let a = PolicyAudit {
+        healthy: 0, columns: Vec.filled<u64>(c.sensors.len(), 0)
+        conflicts: Vec.filled<u64>(c.worlds.len(), 0), admitted: [], indexes: [], alternatives: [], budgets: []
+    }
+    let bad: Vec<u64> = []
+    let labels: Vec<u64> = []
+    for i in 0..c.worlds.len() {
+        let w = c.worlds[i]
+        let reason = historical(c, w)
+        bad.push(reason)
+        if reason == 0 { a.healthy |= bit(i) }
+        let label = signature(c, w)
+        labels.push(label)
+        for q in 0..c.sensors.len() {
+            if (label & bit(q)) != 0 { a.columns[q] |= bit(i) }
+        }
+        for j in 0..i {
+            if incompatible_pair(c, w, c.worlds[j], reason, bad[j]) {
+                a.conflicts[i] |= bit(j)
+                a.conflicts[j] |= bit(i)
+            }
+        }
+    }
+    let always = universe(c.worlds.len())
+    let full = universe(c.sensors.len())
+    for down in 0..=full {
+        if count(down) > limit { continue }
+        report.scenarios += 1
+        let available = full ^ down
+        let groups: Map<u64, u64> = []
+        for i in 0..labels.len() {
+            let key = labels[i] & available
+            let group = groups.lookup(key) ?? 0
+            groups.insert(key, group | bit(i))
+        }
+        let admitted = a.healthy
+        for i in 0..labels.len() {
+            let group = groups.lookup(labels[i] & available) ?? 0
+            if (group & a.conflicts[i]) != 0 { admitted &= std.u64.MAX ^ group }
+        }
+        if down == 0 { report.transferable_if_healthy = count(admitted) }
+        if count(admitted) < report.minimum_transferable {
+            report.minimum_transferable = count(admitted)
+            report.worst_outage_set = names_for(c, down)
+        }
+        always &= admitted
+        a.admitted.insert(down, admitted)
+    }
+    for i in 0..c.worlds.len() {
+        if (always & bit(i)) != 0 { report.always_transferable.push(c.worlds[i]) }
+    }
+    a
+}
+
+priv fn can_finish(a: PolicyAudit, group: u64) -> bool {
+    if !includes(a.healthy, group) { return false }
+    for i in 0..a.conflicts.len() {
+        if (group & bit(i)) != 0 && (group & a.conflicts[i]) != 0 { return false }
+    }
+    true
+}
+
+priv fn child_index(a: PolicyAudit, group: u64, down: u64, mut used: Set<u64>) -> u64 fails { Invalid } {
+    let state = Problem { worlds: group, down }
+    let .Some(i) = a.indexes.lookup(state) else { fail invalid("missing prior state in contingency proof") }
+    let _ = used.insert(i)
+    i
+}
+
+/// Check the Bellman equation for every available splitting probe, not
+/// just for the reported winner. Children precede parents. Acyclicity
+/// follows from strict progress on either group size or remaining budget.
+priv fn verify_rows(c: Cut, p: Policy, mut a: PolicyAudit) fails { Invalid } {
+    let used: Set<u64> = []
+    for index in 0..p.decisions.len() {
+        let row = p.decisions[index]
+        let down = row.down
+        let group = row.worlds
+        let state = Problem { worlds: group, down }
+        let .Some(admitted) = a.admitted.lookup(down) else { fail invalid("invalid outage state") }
+        if group == 0 || !includes(universe(c.worlds.len()), group) || a.indexes.contains(state) {
+            fail invalid("invalid or duplicate belief")
+        }
+        let options: Vec<Alternative> = []
+        if (group & admitted) == 0 || can_finish(a, group) {
+            let expected = if (group & admitted) == 0 { "review" } else { "install" }
+            if row.action != expected || row.price != 0 || !row.probe.is_empty() { fail invalid("invalid contingency terminal") }
+        } else {
+            if row.action != "ask" { fail invalid("contingency policy must ask") }
+            let candidate = false
+            for q in 0..c.sensors.len() {
+                if (down & bit(q)) != 0 { continue }
+                let yes = a.columns[q] & group
+                if yes == 0 || yes == group { continue }
+                // Every omitted competitor must be obtained by transposing
+                // two available columns of equal price in the full truth table.
+                let symmetric = for k in 0..q {
+                    if (down & bit(k)) == 0 && a.columns[k] == a.columns[q]
+                        && c.source.probes[k].cost == c.source.probes[q].cost {
+                        break true
+                    }
+                } else { false }
+                if symmetric { continue }
+                let lower = child_index(a, yes, down, mut used)?
+                let upper = child_index(a, group ^ yes, down, mut used)?
+                let children: Vec<u64> = [lower, upper]
+                let price = std.num.max(p.decisions[lower].price, p.decisions[upper].price)
+                if count(down) < p.outages {
+                    let failure = child_index(a, group, down | bit(q), mut used)?
+                    children.push(failure)
+                    price = std.num.max(price, p.decisions[failure].price)
+                }
+                price += c.source.probes[q].cost
+                options.push(Alternative { query: q, floor: price, children })
+                if row.price > price { fail invalid("a cheaper contingency exists") }
+                if row.probe == c.source.probes[q].name && row.price == price { candidate = true }
+            }
+            if !candidate { fail invalid("no optimal first probe backs this price") }
+        }
+        a.indexes.insert(state, index)
+        a.alternatives.push(options)
+    }
+    let root = Problem { worlds: universe(c.worlds.len()), down: 0 }
+    let .Some(head) = a.indexes.lookup(root) else { fail invalid("contingency proof has no root") }
+    if head + 1 != p.decisions.len() || used.len() != head || p.decisions[head].price != p.price {
+        fail invalid("unreachable state or wrong root price")
+    }
+}
+
+priv fn policy_row(c: Cut, a: PolicyAudit, p: Policy, cursor: Problem, spent: u64, attempts: u64) -> Decision fails { Invalid } {
+    let .Some(index) = a.indexes.lookup(cursor) else { fail invalid("policy state is not covered") }
+    let row = p.decisions[index].clone()
+    if !p.allocation.is_empty() {
+        let limit = allowance(p)
+        if spent > limit { fail invalid("policy overspent") }
+        let key = Allowance { decision: index, credit: limit - spent, attempts }
+        let .Some(i) = a.budgets.lookup(key) else { fail invalid("missing budget state") }
+        let selected = p.allocation[i]
+        row.price = selected.worst
+        if row.action == "ask" { row.probe = c.source.probes[selected.query].name.clone() }
+    }
+    row
+}
+
+priv fn continuation(c: Cut, p: Policy, a: PolicyAudit, cursor: Problem, prefix: u64, mut report: Route) fails { Invalid } {
+    let state = cursor
+    let spent = report.spent
+    let attempts = prefix
+    loop {
+        let step = policy_row(c, a, p, state, spent, attempts)?
+        if step.action != "ask" {
+            report.example_action = step.action.clone()
+            for i in 0..c.worlds.len() {
+                if (state.worlds & bit(i)) != 0 {
+                    report.example_world = c.worlds[i]
+                    return
+                }
+            }
+            fail invalid("empty continuation")
+        }
+        let q = probe_id(c.source, step.probe)?
+        let price = step.price - c.source.probes[q].cost
+        spent += c.source.probes[q].cost
+        attempts += 1
+        let answer = "unknown"
+        let yes = Problem { worlds: state.worlds & a.columns[q], down: state.down }
+        let no = Problem { worlds: state.worlds ^ yes.worlds, down: state.down }
+        if policy_row(c, a, p, no, spent, attempts)?.price == price {
+            state = no
+            answer = "no"
+        } else if policy_row(c, a, p, yes, spent, attempts)?.price == price {
+            state = yes
+            answer = "yes"
+        } else { state.down |= bit(q) }
+        report.example_path.push(Hypothesis { probe: step.probe.clone(), result: answer })
+    }
+}
+
+priv struct ValidPolicy {
+    priv audit: PolicyAudit
+    priv report: Route
+}
+
+priv fn validate_policy(c: Cut, p: Policy) -> ValidPolicy fails { Invalid } {
+    if p.format != POLICY || p.request != request_id(c.source) || p.outages > c.sensors.len()
+        || p.decisions.is_empty() || p.decisions.len() > MAX_DECISIONS { fail invalid("invalid contingency policy header") }
+    let report = Route {
+        request: p.request.clone(), budget: p.outages, scenarios: 0, worlds: c.worlds.len()
+        transferable_if_healthy: 0, minimum_transferable: c.worlds.len(), always_transferable: []
+        worst_outage_set: [], minimum_worst: p.price, ceiling: allowance(p), policy_cost: p.price, spent: 0, worst_remaining: 0, possible_now: 0
+        transferable_now: 0, action: "", next_probe: "", example_world: 0, example_path: []
+        example_action: "", checked_states: p.decisions.len(), checked_allocations: p.allocation.len(), total_cost: .None
+    }
+    let a = menus(c, p.outages, mut report)
+    verify_rows(c, p, mut a)?
+    verify_allocation(c, p, mut a)?
+    if !p.allocation.is_empty() {
+        let last = p.allocation[p.allocation.len() - 1]
+        report.total_cost = .Some(last.total)
+        report.policy_cost = last.worst
+    }
+    ValidPolicy { audit: a, report }
+}
+
+/// Verify a complete policy against a trusted request, then consume an
+/// in-order evidence prefix. For opportunistic or out-of-budget observations
+/// use assess instead. Only stage constructs an executable journal.
+pub fn route(r: Request, p: Policy, s: Snapshot) -> Route fails { Invalid } {
+    let c = prepare(r)?
+    let _ = facts(c, s)?
+    let checked = validate_policy(c, p)?
+    let report = checked.report
+    let a = checked.audit
+    let attempts: u64 = 0
+    let cursor = Problem { worlds: universe(c.worlds.len()), down: 0 }
+    for reading in s.readings {
+        let row = policy_row(c, a, p, cursor, report.spent, attempts)?
+        if row.action != "ask" || row.probe != reading.probe { fail invalid("out-of-order reply, use assess") }
+        let q = probe_id(r, row.probe)?
+        if reading.result == "unknown" {
+            cursor.down |= bit(q)
+            if count(cursor.down) > p.outages { fail invalid("outage budget exceeded, use assess") }
+        } else {
+            let yes = cursor.worlds & a.columns[q]
+            cursor.worlds = if reading.result == "yes" { yes } else { cursor.worlds ^ yes }
+        }
+        report.spent += r.probes[q].cost
+        attempts += 1
+    }
+    let current = policy_row(c, a, p, cursor, report.spent, attempts)?
+    report.worst_remaining = current.price
+    report.action = if s.seal.is_empty() && current.action != "review" { "seal" } else { current.action.clone() }
+    report.next_probe = current.probe.clone()
+    report.possible_now = count(cursor.worlds)
+    let .Some(survivors) = a.admitted.lookup(cursor.down) else { fail invalid("unexamined outage set") }
+    report.transferable_now = count(cursor.worlds & survivors)
+    continuation(c, p, a, cursor, attempts, mut report)?
+    report
+}

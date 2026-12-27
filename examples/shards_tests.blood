@@ -1,0 +1,214 @@
+namespace examples
+
+priv fn receipts(n: u64, r: passage.Request) -> passage.Snapshot {
+    let s = sealed(r)
+    for i in 0..n {
+        let outcome = if i % 2 == 0 { "yes" } else { "no" }
+        s.readings.push(observation("status-$i", outcome))
+    }
+    s
+}
+
+priv fn respond_to(mut s: passage.Session, answer: str) fails { passage.Invalid } {
+    let response = passage.Reply { command: s.command(), result: answer.clone(), evidence: "worker-${s.revision()}" }
+    s.record(response)?
+}
+
+test "31 independent uncertain sends and one join need 62 local states and 31 verified receipts" {
+    let r = shards(31)?
+    let report = passage.fanout(r)?
+    assert report.worlds == 2147483648
+    assert report.transferable == report.worlds
+    assert report.local_worlds == 62
+    assert report.cost_bound == 31
+    assert report.components.len() == 31
+    let incomplete = receipts(30, r)
+    let pending = passage.assess(r, incomplete)?
+    assert pending.possible == 2
+    assert pending.next_probe == "status-30"
+    assert (try passage.stage(r, incomplete)).is_err()
+    let snapshot = receipts(31, r)
+    let a = passage.assess(r, snapshot)?
+    assert a.action == "install"
+    assert a.confirmed.len() == 16
+    assert a.next_keys.len() == 16
+    assert a.next_keys[15] == "join"
+    let log = passage.stage(r, snapshot)?
+    let s = passage.recover(r, passage.decode<passage.Journal>(passage.json(log))?)?
+    assert s.command().action == "transfer"
+    assert !s.bridge().input().enumerated()
+    assert !passage.advise(s.bridge().input()).available
+    assert (try passage.synthesize(s.bridge().input())).is_err()
+    assert (try passage.prove_price(s.bridge().input())).is_err()
+    assert passage.explain(s.bridge()).contains("guarded transfer")
+    assert !passage.emit(s.bridge()).contains("pub fn bind")
+    respond_to(mut s, "installed")?
+    let sent: Vec<str> = []
+    while !s.state().terminal() {
+        let cmd = s.command()
+        if cmd.action == "approve" {
+            assert cmd.key == "join"
+            assert cmd.rule == "publish-v2"
+            assert sent.len() == 15
+            respond_to(mut s, "grant")?
+        } else if cmd.action == "prepare" { respond_to(mut s, "prepared")? }
+        else {
+            assert cmd.action == "submit"
+            assert !a.confirmed.contains(cmd.key)
+            assert !sent.contains(cmd.key)
+            sent.push(cmd.key.clone())
+            respond_to(mut s, "accepted")?
+        }
+    }
+    assert sent.len() == 16
+    assert s.state().stage() is .Complete
+    assert passage.recover(r, s.journal())?.state().completed() == 4294967295
+}
+
+test "guarded handoff refuses changed receipts, prefixes, code, price or generation" {
+    let r = shards(8)?
+    let original = passage.stage(r, receipts(8, r))?
+    let bad = original.clone()
+    bad.records[1].result = "no"
+    assert (try passage.recover(r, bad)).is_err()
+    bad = original.clone()
+    bad.records[0].evidence = ""
+    assert (try passage.recover(r, bad)).is_err()
+    bad = original.clone()
+    bad.records = original.records.slice(0, 8)
+    assert (try passage.recover(r, bad)).is_err()
+    bad = original.clone()
+    bad.program.code[8].adopt = 255
+    assert (try passage.recover(r, bad)).is_err()
+    bad = original.clone()
+    bad.program.fixed_cost += 1
+    assert (try passage.recover(r, bad)).is_err()
+    r.epoch += 1
+    assert (try passage.recover(r, original)).is_err()
+}
+
+test "zero-price keyed fanout can stage without a single query" {
+    let r = shards(16)?
+    for contract in mut r.contracts { contract.mode = "keyed" }
+    r.probes.clear()
+    let s = sealed(r)
+    let a = passage.assess(r, s)?
+    assert a.action == "install"
+    assert a.ensure.len() == 16
+    let j = passage.stage(r, s)?
+    assert j.records.len() == 1
+    let reopened = passage.recover(r, j)?
+    respond_to(mut reopened, "installed")?
+    assert reopened.command().key == "shard-0"
+}
+
+test "cross-component probes and residual cycles cannot be split to meet budgets" {
+    let r = shards(7)?
+    for i in 0..6 {
+        r.probes.push(passage.Probe { name: "pair-$i", threshold: 1, cost: 1, keys: ["shard-$i", "shard-${i + 1}"] })
+    }
+    assert (try passage.fanout(r)).is_err()
+    assert (try passage.assess(r, sealed(r))).is_err()
+    let cycle = shards(2)?
+    for i in 0..2 {
+        let key = "later-$i"
+        cycle.old.steps.push(passage.Step { name: key.clone(), key: key.clone(), body: key.clone(), after: ["shard-$i"] })
+        cycle.next.steps.push(passage.Step { name: key.clone(), key: key.clone(), body: key.clone() })
+        cycle.next.steps[1 - i].after.push(key.clone())
+        cycle.contracts.push(passage.Contract { key: key.clone(), body: key, provider: "queue", mode: "single", recovery: "final" })
+    }
+    let fan = passage.fanout(cycle)?
+    assert fan.components.len() == 1
+    assert fan.transferable == 3
+    assert passage.compile(cycle)?.program().migratable == fan.transferable
+}
+
+test "factored coverage equals monolithic coverage across keys, gates and instruments" {
+    let all = adaptive()
+    for policy in 0..16 {
+        for mask in 0..16 {
+            let r = adaptive()
+            if (policy & 1) != 0 { r.contracts[0].mode = "keyed" }
+            if (policy & 2) != 0 { r.contracts[1].mode = "keyed" }
+            if (policy & 4) != 0 { r.next.steps[1].after = ["A"] }
+            if (policy & 8) != 0 {
+                r.next.steps[1].gates.push("owner")
+                r.policy = "strict"
+            }
+            r.probes.clear()
+            let flag: u64 = 1
+            for q in all.probes {
+                if (mask & flag) != 0 { r.probes.push(q.clone()) }
+                flag *= 2
+            }
+            let full = passage.compile(r)?
+            let reduced = passage.fanout(r)?
+            assert full.program().migratable == reduced.transferable
+            assert full.program().worst_cost <= reduced.cost_bound
+        }
+    }
+}
+
+test "wide rollout emits a single parallel round and withholds retirement until join" {
+    let r = shards(12)?
+    let f = passage.Fleet { barrier: "closed", runs: [r.clone()] }
+    let state = passage.begin_rollout(f)?
+    let seal = passage.work(f, state)?
+    fill(mut seal.entries[0], "sealed", "barrier")
+    state = passage.advance(f, state, seal)?
+    let readings = passage.work(f, state)?
+    assert readings.entries.len() == 12
+    for item in mut readings.entries {
+        let id = "receipt-${item.subject}"
+        fill(mut item, "yes", id)
+    }
+    state = passage.advance(f, state, readings)?
+    assert !passage.dashboard(f, state)?.may_retire
+    let installation = passage.work(f, state)?
+    assert installation.entries.len() == 1
+    fill(mut installation.entries[0], "installed", "target-runs")
+    state = passage.advance(f, state, installation)?
+    assert passage.dashboard(f, state)?.may_retire
+    let journal = passage.handoff(f, state, r.run)?
+    let session = passage.recover(r, journal)?
+    assert session.command().rule == "publish-v2"
+}
+
+test "a known threshold does not couple seven independent keys, contradictory answers still fail" {
+    let r = shards(8)?
+    r.history.push(passage.Event { kind: "ack", key: "shard-7", value: "accepted-7" })
+    r.probes.push(passage.Probe { name: "one", keys: r.next.steps[8].after.clone(), threshold: 1, cost: 1 })
+    let plan = passage.fanout(r)?
+    assert plan.worlds == 128 && plan.transferable == 128
+    assert plan.cost_bound == 7 && plan.components.len() == 7
+    let s = receipts(7, r)
+    s.readings.push(observation("one", "yes"))
+    let journal = passage.stage(r, s)?
+    assert journal.records.len() == 8
+    assert passage.recover(r, journal)?.command().action == "transfer"
+    s.readings[7].result = "no"
+    assert (try passage.stage(r, s)).is_err()
+    assert (try passage.assess(r, s)).is_err()
+    r.history[8].kind = "absent"
+    r.probes[8].threshold = 8
+    let absent = receipts(7, r)
+    absent.readings.push(observation("one", "no"))
+    assert passage.stage(r, absent)?.records.len() == 8
+    absent.readings[7].result = "yes"
+    assert (try passage.assess(r, absent)).is_err()
+}
+
+test "wide outage witnesses describe actual global histories, including required approvals" {
+    let r = shards(9)?
+    r.policy = "strict"
+    r.next.steps[8].gates = ["new"]
+    let diff = passage.impact(r)?
+    assert diff.price_scope == "component-sum-upper-bound"
+    assert diff.worlds == 512 && diff.transferable == 256
+    assert diff.fragility.minimum_outages == 1 && diff.fragility.probes[0] == "status-0"
+    assert diff.fragility.worlds[0] == 0 && diff.fragility.worlds[1] == 1
+    // Other jobs cannot transfer on their own if one component is blind.
+    r.probes = r.probes.slice(0, 8)
+    let held = passage.impact(r)?
+    assert held.transferable == 0 && held.worst_cost == 0 && !held.fragility.loss_possible
+}

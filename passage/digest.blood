@@ -1,0 +1,8 @@
+namespace passage
+
+/// Content identity for drift detection. Authenticity comes from the host.
+pub fn fingerprint(text: str) -> str {
+    std.enc.hex_32(std.crypto.sha256(text))
+}
+
+pub fn request_id(r: Request) -> str { fingerprint(std.json.encode(r)) }

@@ -1,0 +1,70 @@
+namespace passage
+
+// The original checker expects a complete decision tree over the original
+// question menu. Lift an observed path into such a tree, including valid
+// counterfactual branches, so the journal needs no privileged back door.
+priv fn stage_tree(c: Cut, p: Partition, group: u64, priority: u64, mut code: Vec<Instruction>) -> u64 fails { Invalid } {
+    let selected = c.sensors.len()
+    let fallback = selected
+    for q in 0..c.sensors.len() {
+        let yes = p.columns[q] & group
+        if yes == 0 || yes == group { continue }
+        if (priority & bit(q)) != 0 {
+            selected = q
+            break
+        }
+        if fallback == c.sensors.len() { fallback = q }
+    }
+    if selected == c.sensors.len() && uniform(p, group) {
+        let why: u64 = 0
+        for i in 0..c.worlds.len() {
+            if (group & bit(i)) != 0 { why |= p.rejected[i] }
+        }
+        if why == 0 { code.push(transfer(c, group)) }
+        else { code.push(Instruction { op: "reconcile", reasons: why }) }
+        return 0
+    }
+    if selected == c.sensors.len() { selected = fallback }
+    if selected == c.sensors.len() { fail invalid("unresolvable staged branch") }
+    let yes = p.columns[selected] & group
+    let at = code.len()
+    code.push(Instruction { op: "ask", query: selected, no: at + 1 })
+    let left = stage_tree(c, p, group ^ yes, priority, mut code)?
+    let right_at = code.len()
+    code[at].yes = right_at
+    let right = stage_tree(c, p, yes, priority, mut code)?
+    c.source.probes[selected].cost + std.num.max(left, right)
+}
+
+/// Construct a portable, checked journal ending immediately before install.
+/// Its evidence prefix is minimized for this snapshot. Counterfactual branches
+/// are valid but need not be minimax. Replaying does not dispatch any effect.
+pub fn stage(r: Request, snapshot: Snapshot) -> Journal fails { Invalid } {
+    let c = planning_cut(r)?
+    let status = evaluation(c, snapshot)?
+    if status.action != "install" { fail invalid("cannot install ${r.run}, next action is ${status.action}") }
+    if needs_factors(c) { return guarded_stage(c, snapshot, status)? }
+    let bits = facts(c, snapshot)?
+    let p = partition(c)
+    let instructions: Vec<Instruction> = []
+    let cost = stage_tree(c, p, universe(c.worlds.len()), minimal_support(c, bits), mut instructions)?
+    let fixed = universe(c.sensors.len())
+    let program = Program {
+        source: r.clone(), format: version(), code: instructions, worst_cost: cost
+        fixed_set: fixed, fixed_cost: price(c, fixed), migratable: p.migratable, conflicts: p.conflicts.clone()
+    }
+    let session = start(certify(move c, move program)?)
+    let seal = Reply { command: session.command(), result: "sealed", evidence: snapshot.seal.clone() }
+    session.record(seal)?
+    while session.state.stage() is .Ask {
+        let cmd = session.command()
+        let match_at = for i in 0..snapshot.readings.len() {
+            if snapshot.readings[i].probe == cmd.probe { break i }
+        } else { fail invalid("staged path needs an unobserved fact") }
+        let a = snapshot.readings[match_at]
+        let reply = Reply { command: cmd, result: a.result.clone(), evidence: a.evidence.clone() }
+        session.record(reply)?
+    }
+    if !(session.state.stage() is .Transfer) { fail invalid("staged result disagrees with original request") }
+    session.journal()
+}

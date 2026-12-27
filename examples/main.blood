@@ -2,6 +2,47 @@ namespace examples
 
 pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, passage.Invalid } {
     let args = std.os.args()
+    if args.len() == 3 && args[0] == "exercise" {
+        let size = std.num.parse_u64(args[1]) catch { _ => fail passage.Invalid { message: "expected a run count" } }
+        let revision = std.num.parse_u64(args[2]) catch { _ => fail passage.Invalid { message: "expected a batch number" } }
+        std.sys.Stdio.write_out("${passage.json(exercise(size, revision)?)}\n")?
+        return
+    }
+    if args.len() == 3 && args[0] == "sweep" {
+        let first = std.num.parse_u64(args[1]) catch { _ => fail passage.Invalid { message: "expected a first index" } }
+        let count = std.num.parse_u64(args[2]) catch { _ => fail passage.Invalid { message: "expected a count" } }
+        std.sys.Stdio.write_out(sweep(first, count)?)?
+        return
+    }
+    if args.len() == 2 && args[0] == "inventory" {
+        let i = std.num.parse_u64(args[1]) catch { _ => fail passage.Invalid { message: "expected an inventory index" } }
+        std.sys.Stdio.write_out("${passage.json(inventory(i)?)}\n")?
+        return
+    }
+    if args.len() == 2 && args[0] == "replies" {
+        std.sys.Stdio.write_out(rehearsal_replies(args[1])?)?
+        return
+    }
+    if args.len() == 2 && args[0] == "readings" {
+        let n = std.num.parse_u64(args[1]) catch { _ => fail passage.Invalid { message: "expected a shard count" } }
+        std.sys.Stdio.write_out("${passage.json(shard_readings(n)?)}\n")?
+        return
+    }
+    if args.len() == 2 && args[0] == "fanout" {
+        let n = std.num.parse_u64(args[1]) catch { _ => fail passage.Invalid { message: "expected a shard count" } }
+        std.sys.Stdio.write_out("${passage.json(shards(n)?)}\n")?
+        return
+    }
+    if args.len() == 2 && (args[0] == "intake" || args[0] == "batch") {
+        let n = std.num.parse_u64(args[1]) catch { _ => fail passage.Invalid { message: "expected an unsigned number" } }
+        if args[0] == "intake" { std.sys.Stdio.write_out(intake(n)?)? }
+        else { std.sys.Stdio.write_out("${passage.json(rehearsal_batch(n)?)}\n")? }
+        return
+    }
+    if args.len() == 1 && args[0] == "template" {
+        std.sys.Stdio.write_out("${passage.json(template())}\n")?
+        return
+    }
     if args.len() == 1 && args[0] == "cohort" {
         std.sys.Stdio.write_out("${passage.json(cohort()?)}\n")?
         return

@@ -1,0 +1,45 @@
+namespace examples
+
+/// Deterministic test menus with direct, threshold and fallback queries.
+pub fn inventory(code: u64) -> passage.Request fails { passage.Invalid } {
+    if code >= 1000000 { fail passage.Invalid { message: "inventory index must be below 1000000" } }
+    let r = shards(3)?
+    let seed = code
+    for j in 0..3 {
+        r.probes[j].cost = 1 + seed % 5
+        seed /= 5
+    }
+    for j in 0..(3 + code % 2) {
+        let offset = (seed + 3 * j + (code * (j + 2)) % 7) % 7
+        let keys: Vec<str> = []
+        for k in 0..3 {
+            if k != (offset % 3) || offset == 6 { keys.push("shard-$k") }
+        }
+        let threshold = if offset == 6 { 1 + (code + j) % 3 } else { 1 + offset / 3 }
+        r.probes.push(passage.Probe {
+            name: "aggregate-$j", keys, threshold, cost: 1 + (code * (j + 7) + j * j + seed) % 5
+        })
+        seed /= 7
+    }
+    for i in 0..3 {
+        let alt = r.probes[i].clone()
+        alt.name = "fallback-$i"
+        alt.cost = 4 + (code * (i + 4) + i * i) % 9
+        r.probes.push(alt)
+    }
+    r
+}
+
+pub fn sweep(begin: u64, size: u64) -> str fails { passage.Invalid } {
+    if size == 0 || size > 10000 || begin >= 1000000 || begin + size > 1000000 {
+        fail passage.Invalid { message: "use 1..10000 inventories below 1000000" }
+    }
+    let text = "inventory,trials,compiled_moves,reactive_moves,hardened_moves,compiled_worst,reactive_worst,hardened_worst,compiled_sum,reactive_sum,hardened_sum,balanced_sum\n"
+    for i in begin..(begin + size) {
+        let d = passage.outages(inventory(i)?)?
+        text.push("$i,${d.rows.len()},${d.compiled.transfers},${d.reactive.transfers},${d.hardened.transfers},")
+        text.push("${d.compiled.worst_cost},${d.reactive.worst_cost},${d.hardened.worst_cost},")
+        text.push("${d.compiled.cost_sum},${d.reactive.cost_sum},${d.hardened.cost_sum},${d.balanced.cost_sum}\n")
+    }
+    text
+}

@@ -52,6 +52,7 @@ pub fn reasons(mask: u64) -> str {
     if (mask & AMBIGUOUS) != 0 { s.push("indistinguishable outcomes") }
     if (mask & HISTORY_POLICY) != 0 { s.push("historical policy conflict") }
     if (mask & ORDER_CYCLE) != 0 { s.push("cyclic residual obligations") }
+    if (mask & 8) != 0 { s.push("evidence differs from staged guard") }
     std.text.join(s, ", ")
 }
 

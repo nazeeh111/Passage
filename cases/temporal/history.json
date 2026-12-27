@@ -1,0 +1,68 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {"name": "TrainModel"},
+        "workflowId": "GPU-37",
+        "originalExecutionRunId": "22f6b2b3-2407-4901-8c66-4cade7124b07",
+        "firstExecutionRunId": "22f6b2b3-2407-4901-8c66-4cade7124b07",
+        "attempt": 1
+      }
+    },
+    {"eventId": "2", "eventType": "WorkflowTaskScheduled", "workflowTaskScheduledEventAttributes": {}},
+    {"eventId": "3", "eventType": "WorkflowTaskStarted", "workflowTaskStartedEventAttributes": {"scheduledEventId":"2"}},
+    {"eventId": "4", "eventType": "WorkflowTaskCompleted", "workflowTaskCompletedEventAttributes": {"scheduledEventId":"2","startedEventId":"3"}},
+    {
+      "eventId": "5",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "dataset-1",
+        "activityType": {"name":"StageDataset"},
+        "workflowTaskCompletedEventId":"4",
+        "input": {"payloads":[{"data":"ImRhdGFzZXQtOTEi"}]},
+        "retryPolicy": {"maximumAttempts": 3}
+      }
+    },
+    {"eventId": "6", "eventType": "ActivityTaskStarted", "activityTaskStartedEventAttributes":{"scheduledEventId":"5","attempt":2}},
+    {
+      "eventId": "7",
+      "eventType": "ActivityTaskCompleted",
+      "activityTaskCompletedEventAttributes": {
+        "scheduledEventId":"5",
+        "startedEventId":"6",
+        "result":{"payloads":[{"data":"InJlY2VpcHQtOTkxIg=="}]}
+      }
+    },
+    {
+      "eventId": "8",
+      "eventType":"WorkflowExecutionSignaled",
+      "workflowExecutionSignaledEventAttributes":{"signalName":"OwnerApproved","input":{"payloads":[{"data":"Im93bmVyLXYxIg=="}]}}
+    },
+    {"eventId": "9", "eventType":"WorkflowTaskScheduled", "workflowTaskScheduledEventAttributes": {}},
+    {"eventId": "10", "eventType":"WorkflowTaskStarted", "workflowTaskStartedEventAttributes":{"scheduledEventId":"9"}},
+    {"eventId": "11", "eventType":"WorkflowTaskCompleted", "workflowTaskCompletedEventAttributes":{"scheduledEventId":"9","startedEventId":"10"}},
+    {
+      "eventId": "12",
+      "eventType": "ActivityTaskScheduled",
+      "activityTaskScheduledEventAttributes": {
+        "workflowTaskCompletedEventId":"11",
+        "activityId": "training-1",
+        "activityType": {"name":"SubmitGPU"},
+        "input": {"payloads":[{"data":"InRyYWluLWExMDAtcjE3Ig=="}]},
+        "retryPolicy": {"maximumAttempts": 1}
+      }
+    },
+    {"eventId": "13", "eventType":"ActivityTaskStarted", "activityTaskStartedEventAttributes":{"scheduledEventId":"12","attempt":1}},
+    {
+      "eventId": "14",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT",
+      "activityTaskTimedOutEventAttributes": {
+        "scheduledEventId":"12",
+        "startedEventId":"13",
+        "retryState":"RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED"
+      }
+    }
+  ]
+}

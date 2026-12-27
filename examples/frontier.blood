@@ -28,3 +28,17 @@ pub fn frontier() -> passage.Request {
         contracts, history: log, probes
     }
 }
+
+/// The two replicas per shard have equal price and report the same bit.
+/// Their availability is independent in the adversarial outage model.
+pub fn mirrors() -> passage.Request {
+    let r = frontier()
+    r.run = "mirrored-queues"
+    r.probes = r.probes.slice(0, 6)
+    for i in 0..6 {
+        let replica = r.probes[i].clone()
+        replica.name = "mirror-$i"
+        r.probes.push(replica)
+    }
+    r
+}

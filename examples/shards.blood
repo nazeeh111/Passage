@@ -1,0 +1,33 @@
+namespace examples
+
+/// Each queue has a pending delivery. A single target effect joins all
+/// results. Stable keys deliberately survive changes in step names.
+pub fn shards(n: u64) -> passage.Request fails { passage.Invalid } {
+    if n == 0 || n > 31 { fail passage.Invalid { message: "expected 1..31 independent shards plus one join" } }
+    let old: Vec<passage.Step> = []
+    let target: Vec<passage.Step> = []
+    let contracts: Vec<passage.Contract> = []
+    let history: Vec<passage.Event> = []
+    let probes: Vec<passage.Probe> = []
+    let keys: Vec<str> = []
+    for i in 0..n {
+        let key = "shard-$i"
+        let body = "train-$i"
+        old.push(passage.Step { name: "start-$i", key: key.clone(), body: body.clone() })
+        target.push(passage.Step { name: "submit-$i", key: key.clone(), body: body.clone() })
+        contracts.push(passage.Contract {
+            key: key.clone(), body: body.clone(), provider: "compute", mode: "single", recovery: "final"
+        })
+        history.push(passage.Event { kind: "send", key: key.clone(), value: body })
+        probes.push(passage.Probe { name: "status-$i", keys: [key.clone()], threshold: 1, cost: 1 })
+        keys.push(key)
+    }
+    target.push(passage.Step { name: "aggregate", key: "join", body: "result", after: keys, gates: ["publish-v2"] })
+    contracts.push(passage.Contract { key: "join", body: "result", provider: "artifacts", mode: "keyed", recovery: "final" })
+    passage.Request {
+        run: "training-$n", epoch: 3, policy: "prospective"
+        old: passage.Workflow { version: "batch-v1", steps: old }
+        next: passage.Workflow { version: "batch-v2", steps: target }
+        contracts, history, probes
+    }
+}

@@ -1,0 +1,233 @@
+namespace passage
+
+/// A component is an information problem, never an independently deployable
+/// workflow. All components share one seal and one global transfer.
+@derive(Eq, std.Json)
+pub struct Component {
+    pub keys: Vec<str>
+    pub probes: Vec<str>
+    pub worlds: u64
+    pub transferable: u64
+    pub first_probe: str
+    pub worst_cost: u64
+    pub fixed_cost: u64
+    pub instructions: u64
+}
+
+@derive(Eq, std.Json)
+pub struct Fanout {
+    pub run: str
+    pub request: str
+    pub worlds: u64
+    pub transferable: u64
+    pub local_worlds: u64
+    pub local_instructions: u64
+    pub cost_bound: u64
+    pub components: Vec<Component>
+}
+
+priv struct Factor {
+    priv keys: u64
+    priv queries: Vec<u64>
+}
+
+/// Reachability over the pending union. A cycle entirely in fixed pending
+/// work is a global blocker, checked even inside singleton components.
+priv fn closure(c: Cut) -> Vec<u64> {
+    let active = c.all ^ c.done
+    let reach = c.deps.clone()
+    for i in 0..reach.len() {
+        if (active & bit(i)) == 0 { reach[i] = 0 }
+        else { reach[i] &= active }
+    }
+    for k in 0..reach.len() {
+        let through = reach[k]
+        for i in 0..reach.len() {
+            if (reach[i] & bit(k)) != 0 { reach[i] |= through }
+        }
+    }
+    reach
+}
+
+priv fn connect(mut parts: Vec<u64>, mask: u64) {
+    if mask == 0 { return }
+    let union = mask
+    for i in 0..parts.len() {
+        if (mask & bit(i)) != 0 { union |= parts[i] }
+    }
+    for i in 0..parts.len() {
+        if (union & bit(i)) != 0 { parts[i] = union }
+    }
+}
+
+// A threshold can reference many unknowns but still have a known answer.
+// Only nonconstant predicates connect information components.
+priv fn informative(c: Cut, q: u64) -> bool {
+    !outcome(c, c.done, q) && outcome(c, c.done | c.uncertain, q)
+}
+
+/// Couple every co-observed pair, every acceptance-dependent keyed retry,
+/// and every pair that can affect the same residual cycle. A downstream
+/// fan-in alone does not force the upstream requests into one component.
+priv fn factors(c: Cut) -> Vec<Factor> fails { Invalid } {
+    let n = c.source.contracts.len()
+    let parts = Vec.filled<u64>(n, 0)
+    let paths = closure(c)
+    for i in 0..n {
+        let flag = bit(i)
+        if (flag & c.uncertain) == 0 { continue }
+        connect(mut parts, flag)
+        if c.source.contracts[i].mode == "keyed" && includes(c.granted, c.gates[i])
+            && includes(c.done | c.uncertain, c.deps[i]) {
+            connect(mut parts, flag | (c.uncertain & c.deps[i]))
+        }
+        for j in (i + 1)..n {
+            if (c.uncertain & bit(j)) != 0 && (paths[i] & bit(j)) != 0 && (paths[j] & flag) != 0 {
+                connect(mut parts, flag | bit(j))
+            }
+        }
+    }
+    for q in 0..c.sensors.len() {
+        if informative(c, q) { connect(mut parts, c.uncertain & c.sensors[q]) }
+    }
+    let done: u64 = 0
+    let result: Vec<Factor> = []
+    if c.uncertain == 0 { result.push(Factor { keys: 0, queries: [] }) }
+    for keys in parts {
+        if keys == 0 || includes(done, keys) { continue }
+        let queries: Vec<u64> = []
+        for j in 0..c.sensors.len() {
+            if (c.sensors[j] & keys) != 0 && informative(c, j) { queries.push(j) }
+        }
+        if count(keys) > 6 || queries.len() > 12 {
+            fail invalid("one coupled group exceeds six unresolved sends or 12 probes: ${c.describe(keys)}")
+        }
+        result.push(Factor { keys, queries })
+        done |= keys
+    }
+    if done != c.uncertain { fail invalid("incomplete factorization") }
+    result
+}
+
+/// Outside variables are neutralized *only* for testing a local condition.
+/// They are excluded from all resulting rights. This Cut stays private.
+priv fn project_cut(c: Cut, f: Factor) -> Cut {
+    let local = c.clone()
+    let outside = c.uncertain ^ f.keys
+    local.uncertain = f.keys
+    local.done |= outside
+    local.incompatible &= c.all ^ outside
+    local.source.probes.clear()
+    local.sensors.clear()
+    for q in f.queries {
+        local.source.probes.push(c.source.probes[q].clone())
+        local.sensors.push(c.sensors[q])
+    }
+    enumerate(mut local)
+    local
+}
+
+/// Charge each component's own minimax evidence cost. The sum bounds a
+/// whole handoff. A component that holds may short circuit other queries.
+pub fn fanout(r: Request) -> Fanout fails { Invalid } {
+    let c = frame(r)?
+    let groups = factors(c)?
+    let report = Fanout {
+        run: r.run.clone(), request: request_id(r), worlds: bit(count(c.uncertain))
+        transferable: 1, local_worlds: 0, local_instructions: 0, cost_bound: 0, components: []
+    }
+    for f in groups {
+        let cut = project_cut(c, f)
+        let program = synthesize(cut)?
+        let b = certify(move cut, move program)?
+        let first = b.program.code[0]
+        let probe = if first.op == "ask" { b.cut.source.probes[first.query].name.clone() } else { "" }
+        let names: Vec<str> = []
+        for q in f.queries { names.push(r.probes[q].name.clone()) }
+        report.components.push(Component {
+            keys: receipt_names(c, f.keys), probes: names, worlds: b.cut.worlds.len()
+            transferable: b.program.migratable, first_probe: probe
+            worst_cost: b.program.worst_cost, fixed_cost: b.program.fixed_cost
+            instructions: b.program.code.len()
+        })
+        report.transferable *= b.program.migratable
+        report.local_worlds += b.cut.worlds.len()
+        report.local_instructions += b.program.code.len()
+        report.cost_bound += b.program.worst_cost
+    }
+    if report.transferable == 0 { report.cost_bound = 0 }
+    report
+}
+
+priv fn project_bits(bits: EvidenceBits, f: Factor) -> EvidenceBits {
+    let result = EvidenceBits { known: 0, positive: 0, down: 0 }
+    for j in 0..f.queries.len() {
+        let q = f.queries[j]
+        if (bits.known & bit(q)) != 0 { result.known |= bit(j) }
+        if (bits.positive & bit(q)) != 0 { result.positive |= bit(j) }
+        if (bits.down & bit(q)) != 0 { result.down |= bit(j) }
+    }
+    result
+}
+
+priv fn constant_answers(c: Cut, bits: EvidenceBits) fails { Invalid } {
+    for q in 0..c.sensors.len() {
+        if informative(c, q) || (bits.known & bit(q)) == 0 { continue }
+        if outcome(c, c.done, q) != ((bits.positive & bit(q)) != 0) {
+            fail invalid("observation contradicts confirmed history")
+        }
+    }
+}
+
+priv fn combine(c: Cut, s: Snapshot, bits: EvidenceBits) -> Assessment fails { Invalid } {
+    constant_answers(c, bits)?
+    let groups = factors(c)?
+    let row = Assessment {
+        action: "seal", next_probe: "", possible: 1, transferable: 1
+        worst_additional_cost: 0, cost_attempted: price(c, bits.known | bits.down)
+        unavailable: names_for(c, bits.down), support: [], support_cost: 0
+        confirmed: [], pending: [], unresolved: [], ensure: [], missing_gates: []
+        next_keys: [], need_receipts: [], reason: ""
+    }
+    let must = c.done
+    let varied: u64 = 0
+    for f in groups {
+        let local = project_cut(c, f)
+        let facts = project_bits(bits, f)
+        let current = restrict_worlds(local, facts)?
+        let a = verdict(local, s, facts)?
+        let bound = transfer(current, universe(current.worlds.len()))
+        must |= f.keys & bound.adopt
+        varied |= f.keys & bound.ensure
+        row.possible *= a.possible
+        row.transferable *= a.transferable
+        row.worst_additional_cost += a.worst_additional_cost
+        row.support_cost += a.support_cost
+        for probe in a.support { row.support.push(probe.clone()) }
+        if a.next_probe != "" { row.parallel_probes.push(a.next_probe.clone()) }
+        if a.action == "review" {
+            if row.reason != "" { row.reason.push(" / ") }
+            row.reason.push("[${c.describe(f.keys)}] ${a.reason}")
+            for key in a.need_receipts { row.need_receipts.push(key.clone()) }
+        }
+    }
+    row.confirmed = receipt_names(c, must)
+    row.pending = receipt_names(c, c.all ^ must)
+    row.unresolved = receipt_names(c, varied)
+    row.missing_gates = required_gates(c, c.all ^ must)
+    if row.transferable == 0 {
+        row.action = "review"
+        row.worst_additional_cost = 0
+        row.parallel_probes.clear()
+    } else if !row.parallel_probes.is_empty() {
+        row.next_probe = row.parallel_probes[0].clone()
+        if !s.seal.is_empty() { row.action = "ask" }
+    } else if !s.seal.is_empty() {
+        row.action = "install"
+        row.ensure = receipt_names(c, varied)
+        let order = schedule(c.deps, c.all, must)
+        if count(must) + order.len() != count(c.all) { fail invalid("global residual has a cycle") }
+        for i in order { row.next_keys.push(c.source.contracts[i].key.clone()) }
+    }
+    row
+}

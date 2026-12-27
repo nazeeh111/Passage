@@ -1,0 +1,43 @@
+{
+  "request": "95671ba4f208ba0eda62d01ee5e503dff15cd4071b59ae10b2170f8b85009e66",
+  "budget": 1,
+  "scenarios": 5,
+  "worlds": 4,
+  "transferable_if_healthy": 4,
+  "minimum_transferable": 4,
+  "always_transferable": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "worst_outage_set": [],
+  "minimum_worst": 11,
+  "ceiling": 11,
+  "policy_cost": 11,
+  "spent": 0,
+  "worst_remaining": 11,
+  "possible_now": 4,
+  "transferable_now": 4,
+  "action": "seal",
+  "next_probe": "A-status",
+  "example_world": 0,
+  "example_path": [
+    {
+      "probe": "A-status",
+      "result": "no"
+    },
+    {
+      "probe": "any",
+      "result": "unknown"
+    },
+    {
+      "probe": "B-archive",
+      "result": "no"
+    }
+  ],
+  "example_action": "install",
+  "checked_states": 52,
+  "checked_allocations": 0,
+  "total_cost": null
+}

@@ -1,0 +1,373 @@
+{
+  "format": "passage-contingency/1",
+  "request": "95671ba4f208ba0eda62d01ee5e503dff15cd4071b59ae10b2170f8b85009e66",
+  "outages": 1,
+  "price": 11,
+  "decisions": [
+    {
+      "worlds": 1,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 1,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 5,
+      "down": 2,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 9
+    },
+    {
+      "worlds": 1,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 5,
+      "down": 8,
+      "action": "ask",
+      "probe": "any",
+      "price": 1
+    },
+    {
+      "worlds": 5,
+      "down": 0,
+      "action": "ask",
+      "probe": "any",
+      "price": 10
+    },
+    {
+      "worlds": 2,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 2,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 10,
+      "down": 4,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 9
+    },
+    {
+      "worlds": 2,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 10,
+      "down": 8,
+      "action": "ask",
+      "probe": "both",
+      "price": 1
+    },
+    {
+      "worlds": 10,
+      "down": 0,
+      "action": "ask",
+      "probe": "both",
+      "price": 10
+    },
+    {
+      "worlds": 1,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 2,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 6,
+      "down": 1,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 9
+    },
+    {
+      "worlds": 8,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 12,
+      "down": 1,
+      "action": "ask",
+      "probe": "both",
+      "price": 1
+    },
+    {
+      "worlds": 14,
+      "down": 1,
+      "action": "ask",
+      "probe": "both",
+      "price": 10
+    },
+    {
+      "worlds": 3,
+      "down": 1,
+      "action": "ask",
+      "probe": "any",
+      "price": 1
+    },
+    {
+      "worlds": 7,
+      "down": 1,
+      "action": "ask",
+      "probe": "any",
+      "price": 10
+    },
+    {
+      "worlds": 15,
+      "down": 1,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 10
+    },
+    {
+      "worlds": 6,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 6,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 4,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 12,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 14,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 12,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 14,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 14,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 11
+    },
+    {
+      "worlds": 2,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 10,
+      "down": 2,
+      "action": "ask",
+      "probe": "both",
+      "price": 1
+    },
+    {
+      "worlds": 3,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 7,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 12,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 15,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 3,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 7,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 7,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 11
+    },
+    {
+      "worlds": 1,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 5,
+      "down": 4,
+      "action": "ask",
+      "probe": "any",
+      "price": 1
+    },
+    {
+      "worlds": 3,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 15,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 15,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 15,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 11
+    }
+  ],
+  "allocation": []
+}

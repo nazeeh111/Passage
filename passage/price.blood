@@ -61,6 +61,7 @@ priv fn refute(c: Cut, p: Partition, group: u64, memo: Map<u64, Choice>,
 
 /// Generate an optional proof outside the operational journal.
 pub fn prove_price(c: Cut) -> CostProof fails { Invalid } {
+    if c.worlds.is_empty() { fail invalid("price proofs require an enumerated cut") }
     let root = universe(c.worlds.len())
     let p = partition(c)
     let memo: Map<u64, Choice> = []
@@ -135,6 +136,7 @@ priv fn check_fixed_minimum(b: Bridge, audit: Audit) fails { Invalid } {
 /// Validate the lower-bound DAG in one forward pass. An upper bound was
 /// already established by checking the executable tree. No optimizer call.
 pub fn check_price(b: Bridge, proof: CostProof) fails { Invalid } {
+    if b.cut.worlds.is_empty() { fail invalid("price proofs require an enumerated cut") }
     if proof.format != "passage-cost/1" || proof.challenges.len() > 100000 {
         fail invalid("unsupported or oversized cost proof")
     }

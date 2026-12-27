@@ -1,0 +1,76 @@
+namespace passage
+
+// Count subsets by explicit enumeration, independent of the optimizer's
+// binomial recurrence. This has at most 8191 mask iterations for 12 probes.
+priv fn count_options(sensors: u64) -> Vec<Vec<u64>> {
+    let options: Vec<Vec<u64>> = []
+    for n in 0..=sensors {
+        let row = Vec.filled<u64>(sensors + 1, 0)
+        for set in 0..bit(n) { row[count(set)] += 1 }
+        for k in 0..sensors {
+            let prior = row[k]
+            row[k + 1] += prior
+        }
+        options.push(row)
+    }
+    options
+}
+
+/// Verify all budget-feasible alternatives under the previously checked
+/// price DAG. A smaller total cannot be hidden by deleting a competitor.
+/// Each continuation must cover a disjoint part of the parent's scenario
+/// count. Terminal rows still account for unobserved possible outages.
+priv fn verify_allocation(c: Cut, p: Policy, mut a: PolicyAudit) fails { Invalid } {
+    if p.allocation.is_empty() { return }
+    if p.allocation.len() > MAX_DECISIONS { fail invalid("oversized allocation proof") }
+    let limit = allowance(p)
+    if limit < p.price || limit > price(c, universe(c.sensors.len())) { fail invalid("invalid policy ceiling") }
+    let options = count_options(c.sensors.len())
+    let sizes: Vec<u64> = []
+    let referenced: Set<u64> = []
+    for i in 0..p.allocation.len() {
+        let row = p.allocation[i]
+        if row.decision >= p.decisions.len() || row.credit > limit || row.attempts > c.sensors.len() {
+            fail invalid("allocation outside the policy")
+        }
+        let node = p.decisions[row.decision]
+        let down = count(node.down)
+        let key = Allowance { decision: row.decision, credit: row.credit, attempts: row.attempts }
+        if a.budgets.contains(key) || row.credit < node.price || row.attempts < down || row.worst > row.credit {
+            fail invalid("duplicate or infeasible allocation")
+        }
+        let size = count(node.worlds) * options[c.sensors.len() - row.attempts][p.outages - down]
+        if node.action != "ask" {
+            if row.total != 0 || row.worst != 0 || row.query != 0 { fail invalid("invalid terminal allocation") }
+        } else {
+            let backed = false
+            for candidate in a.alternatives[row.decision] {
+                if candidate.floor > row.credit { continue }
+                let cost = c.source.probes[candidate.query].cost
+                let joined: u64 = 0
+                let highest: u64 = 0
+                let sum: u64 = 0
+                for index in candidate.children {
+                    let next = Allowance { decision: index, credit: row.credit - cost, attempts: row.attempts + 1 }
+                    let .Some(id) = a.budgets.lookup(next) else { fail invalid("missing affordable continuation") }
+                    let _ = referenced.insert(id)
+                    let child = p.allocation[id]
+                    joined += sizes[id]
+                    highest = std.num.max(highest, child.worst + cost)
+                    sum += child.total + cost * sizes[id]
+                }
+                if joined != size || sum < row.total { fail invalid("incorrect aggregate price or scenario count") }
+                if sum == row.total && highest < row.worst { fail invalid("dominated allocation") }
+                if candidate.query == row.query && sum == row.total && highest == row.worst { backed = true }
+            }
+            if !backed { fail invalid("allocation lacks an optimal continuation") }
+        }
+        sizes.push(size)
+        a.budgets.insert(key, i)
+    }
+    let last = p.allocation[p.allocation.len() - 1]
+    if last.decision + 1 != p.decisions.len() || last.credit != limit || last.worst < p.price
+        || last.attempts != 0 || referenced.len() + 1 != p.allocation.len() {
+        fail invalid("disconnected proof or incorrect budget root")
+    }
+}

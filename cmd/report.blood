@@ -101,8 +101,7 @@ priv fn node(p: passage.Program, i: u64, pt: Point) -> str {
     s
 }
 
-priv fn figure(p: passage.Program) -> str {
-    if p.code.len() > 9 { return "<p>See the complete route table below for this larger program.</p>" }
+priv fn diagram(p: passage.Program) -> str {
     let slots = Vec.filled<Point>(p.code.len(), Point { x: 0, y: 0 })
     let cursor: u64 = 140
     let _ = place(p, 0, 66, mut cursor, mut slots)
@@ -110,7 +109,7 @@ priv fn figure(p: passage.Program) -> str {
     let height: u64 = 0
     for pt in slots { height = std.num.max(height, pt.y + 68) }
     let minimum = if width <= 560 { width * 2 / 3 } else { width * 4 / 5 }
-    let s = "<figure><div class='scroll' tabindex='0' role='region' aria-label='Decision diagram'><svg style='min-width:${minimum}px;max-width:${width + 100}px;margin:auto' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 $width $height' role='img' aria-labelledby='passage-title passage-desc' font-family='system-ui,sans-serif'><title id='passage-title'>Migration decisions</title><desc id='passage-desc'>Final provider answers select a transfer or a reconciliation, with every route listed below.</desc><defs><marker id='arr' markerWidth='6' markerHeight='6' refX='4' refY='3' orient='auto'><path d='M0 0L5 3L0 6Z' fill='#456169'/></marker></defs>"
+    let s = "<svg style='background:#fffefa;min-width:${minimum}px;max-width:${width + 100}px;margin:auto' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 $width $height' role='img' aria-labelledby='passage-title passage-desc' font-family='system-ui,sans-serif'><title id='passage-title'>Migration decisions</title><desc id='passage-desc'>Final provider answers select a transfer or a reconciliation, with the number of retained and pending effects at each transfer.</desc><defs><marker id='arr' markerWidth='6' markerHeight='6' refX='4' refY='3' orient='auto'><path d='M0 0L5 3L0 6Z' fill='#456169'/></marker></defs>"
     for i in 0..p.code.len() {
         let ins = p.code[i]
         if ins.op == "ask" {
@@ -119,7 +118,15 @@ priv fn figure(p: passage.Program) -> str {
         }
     }
     for i in 0..p.code.len() { s.push(node(p, i, slots[i])) }
-    s.push("</svg></div><figcaption>Numbers identify instructions in the checked program. A missing answer stops the run for reconciliation.</figcaption></figure>")
+    s.push("</svg>")
+    s
+}
+
+priv fn figure(p: passage.Program) -> str {
+    if p.code.len() > 9 { return "<p>See the complete route table below for this larger program.</p>" }
+    let s = "<figure><div class='scroll' tabindex='0' role='region' aria-label='Decision diagram'>"
+    s.push(diagram(p))
+    s.push("</div><figcaption>Numbers identify instructions in the checked program. A missing answer stops the run for reconciliation.</figcaption></figure>")
     s
 }
 

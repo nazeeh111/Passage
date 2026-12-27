@@ -1,0 +1,299 @@
+namespace passage
+
+/// A receipt is scoped to one run, epoch, immutable request and provider seal.
+/// Installation additionally binds the exact staged journal via subject.
+@derive(Eq, std.Json)
+pub struct Entry {
+    pub run: str
+    pub epoch: u64
+    pub request: str
+    pub seal: str
+    pub action: str
+    pub subject: str
+    pub result: str
+    pub evidence: str
+}
+
+@derive(Eq, std.Json)
+pub struct Batch {
+    pub roster: str
+    pub revision: u64
+    pub entries: Vec<Entry>
+}
+
+/// Each commit is a complete transaction. Each immutable installation
+/// prefix can be followed by target records from its exclusive owner.
+@derive(Eq, std.Json)
+pub struct Rollout {
+    pub format: str
+    pub roster: str
+    pub batches: Vec<Batch>
+    pub installations: Vec<Journal>
+}
+
+@derive(Eq, std.Json)
+pub struct RunStatus {
+    pub run: str
+    pub epoch: u64
+    pub seal: str
+    pub installed: bool
+    pub assessment: Assessment
+    pub retained: Vec<str>
+    pub cost_spent: u64
+    pub target_command: str
+    pub target: Option<Progress>
+}
+
+@derive(Eq, std.Json)
+pub struct Dashboard {
+    pub old: str
+    pub next: str
+    pub revision: u64
+    pub admission_closed: bool
+    pub may_retire: bool
+    pub runs: u64
+    pub waiting_for_seal: u64
+    pub waiting_for_evidence: u64
+    pub manual_review: u64
+    pub ready: u64
+    pub installed: u64
+    pub completed: u64
+    pub target_holds: u64
+    pub cost_spent: u64
+    pub worst_additional_cost: u64
+    pub rows: Vec<RunStatus>
+}
+
+priv const ROLLOUT: str = "passage-rollout/1"
+
+priv struct Projection {
+    priv effective: Fleet
+    priv previous_seals: Map<str, Set<str>>
+    priv inputs: Vec<Snapshot>
+    priv spent: Vec<u64>
+    priv ready: Set<str>
+    priv installed: Map<str, u64>
+    priv indexes: Map<str, u64>
+}
+
+priv fn roster_id(f: Fleet) -> str { fingerprint(std.json.encode(f)) }
+
+pub fn begin_rollout(f: Fleet) -> Rollout fails { Invalid } {
+    roster(f)?
+    if f.runs.len() > 4096 { fail invalid("at most 4096 runs per rollout") }
+    for r in f.runs {
+        let _ = assess(r, snapshot(r)) catch { Invalid { message } => fail invalid("${r.run}: $message") }
+    }
+    Rollout { format: ROLLOUT, roster: roster_id(f), batches: [], installations: [] }
+}
+
+priv fn proposal(s: Snapshot, action: str, subject: str) -> Entry {
+    Entry {
+        run: s.run.clone(), epoch: s.epoch, request: s.request.clone(), seal: s.seal.clone()
+        action: action.clone(), subject: subject.clone(), result: "", evidence: ""
+    }
+}
+
+priv fn install(r: Request, s: Snapshot, entry: Entry) -> Journal fails { Invalid } {
+    if entry.result != "installed" { fail invalid("expected explicit installed acknowledgement") }
+    let j = stage(r, s)?
+    if entry.subject != fingerprint(std.json.encode(j)) { fail invalid("staged journal differs from approved installation") }
+    let session = recover(r, j)?
+    if !(session.state.stage() is .Transfer) { fail invalid("expected a transfer") }
+    let reply = Reply { command: session.command(), result: entry.result.clone(), evidence: entry.evidence.clone() }
+    session.record(reply)?
+    session.journal()
+}
+
+priv fn apply_reading(r: Request, mut s: Snapshot, e: Entry) fails { Invalid } {
+    if s.seal.is_empty() { fail invalid("seal the old generation before reading") }
+    let seen = Reading { probe: e.subject.clone(), result: e.result.clone(), evidence: e.evidence.clone() }
+    if e.result != "yes" && e.result != "no" && e.result != "unknown" { fail invalid("expected yes, no or unknown") }
+    for i in 0..s.readings.len() {
+        if s.readings[i].probe != e.subject { continue }
+        if s.readings[i].result != "unknown" || e.result == "unknown" {
+            fail invalid("cannot overwrite an answer or repeat an outage")
+        }
+        s.readings[i] = seen
+        return
+    }
+    s.readings.push(seen)
+}
+
+/// A batch may provide several independent readings for one sealed run.
+/// Acquisition, observation and installation for that run use distinct revisions.
+priv fn apply_batch(mut p: Projection, b: Batch, mut installations: Vec<Journal>) fails { Invalid } {
+    if b.entries.is_empty() { fail invalid("empty batch") }
+    if b.entries[0].action == "close" {
+        accept_closure(mut p, b)?
+        return
+    }
+    let findings: Map<str, Vec<Entry>> = []
+    let touched: Map<str, str> = []
+    let pairs: Set<str> = []
+    for e in b.entries {
+        let .Some(i) = p.indexes.lookup(e.run) else { fail invalid("run outside roster") }
+        let r = p.effective.runs[i]
+        if p.installed.contains(e.run) { fail invalid("already installed: ${e.run}") }
+        // The host may already have committed these exact offered bytes.
+        // Freeze support at the end of the first installable transaction.
+        if p.ready.contains(e.run) && e.action != "install" {
+            fail invalid("offer frozen for ${e.run}, inspect the original installation")
+        }
+        let s = p.inputs[i].clone()
+        if e.epoch != r.epoch || e.request != s.request || e.seal != s.seal { fail invalid("wrong run binding or seal for ${r.run}") }
+        if !token(e.evidence) { fail invalid("missing evidence reference for ${r.run}") }
+        if touched.lookup(e.run) is .Some(previous) && (previous != e.action || (e.action != "ask" && e.action != "finding")) {
+            fail invalid("separate seals, readings, findings and installation for ${e.run}")
+        }
+        touched.insert(e.run.clone(), e.action.clone())
+        if e.action == "seal" {
+            if !s.seal.is_empty() || e.subject != r.old.version || e.result != "sealed" {
+                fail invalid("invalid or repeated seal for ${r.run}")
+            }
+            let seals = p.previous_seals.lookup(e.run) ?? []
+            if !seals.insert(e.evidence.clone()) { fail invalid("seal reused across epochs for ${e.run}") }
+            p.previous_seals.insert(e.run.clone(), seals)
+            s.seal = e.evidence.clone()
+        } else if e.action == "finding" {
+            let rows = findings.lookup(e.run) ?? []
+            if rows.len() >= 32 { fail invalid("too many findings") }
+            rows.push(e.clone())
+            findings.insert(e.run.clone(), rows)
+        } else if e.action == "ask" {
+            // Tokens cannot contain spaces, making this a unique pair.
+            if !pairs.insert("${e.run} ${e.subject}") { fail invalid("duplicate batch reading") }
+            let q = probe_id(r, e.subject)?
+            apply_reading(r, mut s, e)?
+            p.spent[i] += r.probes[q].cost
+        } else if e.action == "install" {
+            let journal = install(r, s, e)?
+            p.installed.insert(e.run.clone(), installations.len())
+            installations.push(journal)
+        } else { fail invalid("expected seal, ask, finding, install or close") }
+        p.inputs[i] = s
+    }
+    for run in touched.keys_view() {
+        let .Some(i) = p.indexes.lookup(run) else { fail invalid("missing run index") }
+        // Validate joint consistency at each durable revision, including
+        // receipts on probes that the optimizer would never have asked.
+        if findings.lookup(run) is .Some(rows) {
+            let revised = revise(p.effective.runs[i], p.inputs[i], rows)?
+            p.inputs[i] = snapshot(revised)
+            p.effective.runs[i] = revised
+        }
+        let status = assess(p.effective.runs[i], p.inputs[i]) catch {
+            Invalid { message } => fail invalid("$run: $message")
+        }
+        if status.action == "install" { let _ = p.ready.insert(run.clone()) }
+    }
+}
+
+/// Playback is purely local. A damaged or foreign transaction file cannot be
+/// used as evidence of installation, even if its summary would look plausible.
+priv fn project(f: Fleet, state: Rollout) -> Projection fails { Invalid } {
+    roster(f)?
+    if f.runs.len() > 4096 || state.format != ROLLOUT || state.roster != roster_id(f) {
+        fail invalid("unsupported ledger or roster changed")
+    }
+    let p = Projection {
+        effective: f.clone(), previous_seals: [], inputs: []
+        spent: Vec.filled<u64>(f.runs.len(), 0), ready: [], installed: [], indexes: []
+    }
+    for i in 0..f.runs.len() {
+        let r = f.runs[i]
+        p.indexes.insert(r.run.clone(), i)
+        p.inputs.push(snapshot(r))
+    }
+    let journals: Vec<Journal> = []
+    for rev in 0..state.batches.len() {
+        let b = state.batches[rev]
+        if b.roster != state.roster || b.revision != rev { fail invalid("wrong roster or noncontiguous revision $rev") }
+        apply_batch(mut p, b, mut journals)?
+    }
+    if journals.len() != state.installations.len() { fail invalid("missing or extra installation") }
+    for i in 0..journals.len() {
+        let prefix = journals[i]
+        let live = state.installations[i]
+        if !extends(live, prefix) { fail invalid("installed journal disagrees with the receipt stream") }
+        if live.records.len() > prefix.records.len() {
+            let _ = reconstruct(prefix.program.source, live)?
+        }
+    }
+    p
+}
+
+/// Return the proposed new value without touching the original. Exact
+/// redelivery is idempotent, including after later commits have succeeded.
+pub fn advance(f: Fleet, state: Rollout, b: Batch) -> Rollout fails { Invalid } {
+    let p = project(f, state)?
+    if b.roster != state.roster { fail invalid("batch belongs to another roster") }
+    if b.revision < state.batches.len() && state.batches[b.revision] == b { return state.clone() }
+    if b.revision != state.batches.len() { fail invalid("stale batch, expected revision ${state.batches.len()}") }
+    let next = state.clone()
+    apply_batch(mut p, b, mut next.installations)?
+    next.batches.push(b.clone())
+    next
+}
+
+pub fn handoff(f: Fleet, state: Rollout, run: str) -> Journal fails { Invalid } {
+    let p = project(f, state)?
+    let .Some(index) = p.installed.lookup(run) else { fail invalid("no installation for this run") }
+    state.installations[index].clone()
+}
+
+pub fn snapshot_for(f: Fleet, state: Rollout, run: str) -> Snapshot fails { Invalid } {
+    let p = project(f, state)?
+    let .Some(i) = p.indexes.lookup(run) else { fail invalid("run outside roster") }
+    p.inputs[i].clone()
+}
+
+priv fn extends(live: Journal, base: Journal) -> bool {
+    if live.program != base.program || live.records.len() < base.records.len() { return false }
+    for j in 0..base.records.len() {
+        if live.records[j] != base.records[j] { return false }
+    }
+    true
+}
+
+/// Compare and append one target record while preserving other runs and all
+/// rollout batches. The storage layer supplies a short exclusive lock.
+pub fn checkpoint(f: Fleet, state: Rollout, prior: Journal, candidate: Journal) -> Rollout fails { Invalid } {
+    let p = project(f, state)?
+    let run = prior.program.source.run
+    let .Some(i) = p.installed.lookup(run) else { fail invalid("run has not transferred") }
+    if !extends(candidate, prior) || candidate.records.len() != prior.records.len() + 1 {
+        fail invalid("expected a single append to the target ledger")
+    }
+    let current = state.installations[i]
+    if current == candidate { return state.clone() }
+    if current != prior { fail invalid("worker revision changed, reload the run") }
+    let _ = reconstruct(current.program.source, candidate)?
+    let next = state.clone()
+    next.installations[i] = candidate.clone()
+    next
+}
+
+/// Prepare a fresh batch envelope for already confirmed installations
+/// after unrelated jobs committed. No receipt, digest, or run binding
+/// can change. This is a proposal only. Call advance under the local lock.
+pub fn rebase_installations(f: Fleet, state: Rollout, batch: Batch) -> Batch fails { Invalid } {
+    if batch.roster != state.roster || batch.revision >= state.batches.len() || batch.entries.is_empty() {
+        fail invalid("expected a stale installation batch for the same roster")
+    }
+    let selected: Set<str> = []
+    for e in batch.entries {
+        if e.action != "install" || e.result != "installed" || !selected.insert(e.run.clone()) {
+            fail invalid("rebase only distinct, confirmed installations")
+        }
+    }
+    for i in batch.revision..state.batches.len() {
+        for e in state.batches[i].entries {
+            if selected.contains(e.run) { fail invalid("run changed after the proposed installation: ${e.run}") }
+        }
+    }
+    let result = batch.clone()
+    result.revision = state.batches.len()
+    let _ = advance(f, state, result)?
+    result
+}

@@ -1,0 +1,126 @@
+namespace passage_cli
+
+// Hold a per-run driver lock while speaking stdio. The shared storage lock
+// is held only around read/compare/append, never while waiting for input.
+priv struct Location {
+    priv path: str
+    priv fleet: Option<passage.Fleet>
+    priv run: str
+}
+
+priv fn fetch_journal(location: Location) -> passage.Journal
+    needs { std.sys.Fs } fails { passage.Invalid, std.sys.IoError } {
+    if location.fleet is .Some(f) {
+        let state = fleet_file<passage.Rollout>(location.path)?
+        return passage.handoff(f, state, location.run)?
+    }
+    read<passage.Journal>(location.path)?
+}
+
+priv fn persist(location: Location, previous: passage.Journal, next: passage.Journal)
+    needs { std.sys.Fs } fails { passage.Invalid, std.sys.IoError } {
+    if location.fleet is .Some(f) {
+        let lock = std.sys.Fs.lock_path(location.path)?
+        defer std.sys.Fs.Lock.release(move lock)
+        let latest = fleet_file<passage.Rollout>(location.path)?
+        let updated = passage.checkpoint(f, latest, previous, next)?
+        save_rollout(location.path, updated)?
+        return
+    }
+    // Standalone workers own the journal lock for the entire loop.
+    if read<passage.Journal>(location.path)? != previous { fail bad("journal moved while processing") }
+    let bytes = encode_journal(next, MAX_FILE)?
+    std.sys.Fs.write_durable(location.path, bytes, .Stable)?
+    if read<passage.Journal>(location.path)? != next { fail bad("worker readback mismatch") }
+}
+
+priv fn read_receipt(mut reader: std.io.StdinLineReader) -> Option<passage.Receipt>
+    needs { std.sys.Stdio } fails { passage.Invalid, std.sys.IoError } {
+    let line = reader.next_line() catch {
+        std.Malformed { .. } => fail bad("worker input must be UTF-8")
+        std.io.TooLong { .. } => fail bad("worker reply exceeds 8192 bytes")
+        _ => ?
+    }
+    if line is .Some(text) { return .Some(passage.decode<passage.Receipt>(text)?) }
+    .None
+}
+
+@derive(std.Json)
+priv struct WorkerResult {
+    priv protocol: str
+    priv status: str
+    priv run: str
+    priv revision: u64
+    priv reason: str
+}
+
+priv fn finish_worker(s: passage.Session, status: str, code: u8) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let result = WorkerResult {
+        protocol: "passage-stdio/1", status: status.clone(), run: s.command().run.clone()
+        revision: s.revision(), reason: s.reason()
+    }
+    std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
+    code
+}
+
+priv fn drive_limited(location: Location, r: passage.Request, limit: u64) -> u8
+    needs { std.sys.Fs, std.sys.Stdio } fails { passage.Invalid, std.sys.IoError } {
+    let target = if location.fleet.is_some() { "${location.path}.${passage.request_id(r)}" } else { location.path.clone() }
+    let .Some(lock) = std.sys.Fs.try_lock_path(target)? else { fail bad("another driver owns this run") }
+    defer std.sys.Fs.Lock.release(move lock)
+    let old = fetch_journal(location)?
+    let session = passage.recover(r, old)?
+    if !session.state().retired() { fail bad("worker requires a durably installed run") }
+    if old.records.len() != session.revision() { persist(location, old, session.journal())? }
+    let reader = std.io.StdinLineReader.new(.{ max_line_bytes: 8192 })
+    let start = session.revision()
+    while !session.state().terminal() {
+        // Never deliberately checkpoint an intent if we know we would
+        // pause before sending it. An abrupt interruption remains possible.
+        let required: u64 = if session.state().stage() is .Prepare { 2 } else { 1 }
+        if session.revision() - start + required > limit { return finish_worker(session, "paused", 4)? }
+        let prior = session.journal()
+        if session.state().stage() is .Prepare {
+            session.intent()?
+        } else {
+            let envelope = session.dispatch()?
+            std.sys.Stdio.write_out("${std.json.encode(envelope)}\n")?
+            let reply = read_receipt(mut reader)?
+            let .Some(value) = reply else { return finish_worker(session, "paused", 4)? }
+            session.receive(value)?
+        }
+        persist(location, prior, session.journal())?
+    }
+    if session.state().stage() is .Complete { return finish_worker(session, "complete", 0)? }
+    finish_worker(session, "reconcile", 3)?
+}
+
+priv fn drive(location: Location, r: passage.Request) -> u8
+    needs { std.sys.Fs, std.sys.Stdio } fails { passage.Invalid, std.sys.IoError } {
+    drive_limited(location, r, 1024)?
+}
+
+priv fn worker(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { passage.Invalid, std.sys.IoError } {
+    if args.len() == 3 && args[0] == "worker" {
+        let r = read<passage.Request>(args[1])?
+        return drive(Location { path: args[2].clone(), run: r.run.clone(), fleet: .None }, r)?
+    }
+    if args.len() == 5 && args[0] == "rollout" && args[1] == "worker" {
+        let f = fleet_file<passage.Fleet>(args[2])?
+        let location = Location { path: args[3].clone(), run: args[4].clone(), fleet: .Some(f.clone()) }
+        let source = fetch_journal(location)?.program.source
+        return drive(location, source)?
+    }
+    fail bad("use worker REQUEST JOURNAL or rollout worker ROSTER STATE RUN")
+}
+
+priv fn resolve_worker(location: Location, r: passage.Request, receipt: passage.Receipt) -> str
+    needs { std.sys.Fs } fails { passage.Invalid, std.sys.IoError } {
+    let target = if location.fleet.is_some() { "${location.path}.${passage.request_id(r)}" } else { location.path.clone() }
+    let .Some(lock) = std.sys.Fs.try_lock_path(target)? else { fail bad("another driver owns this run") }
+    defer std.sys.Fs.Lock.release(move lock)
+    let prior = fetch_journal(location)?
+    let next = passage.resolve(r, prior, receipt)?
+    persist(location, prior, next)?
+    passage.json(passage.progress(r, next)?)
+}

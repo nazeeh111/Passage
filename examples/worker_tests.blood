@@ -1,0 +1,151 @@
+namespace examples
+
+priv fn installed_example(r: passage.Request) -> passage.Session fails { passage.Invalid } {
+    let snap = sealed(r)
+    snap.readings.push(observation("sealed-queue", "no"))
+    let s = passage.recover(r, passage.stage(r, snap)?)?
+    respond_to(mut s, "installed")?
+    s
+}
+
+priv fn worker_answer(d: passage.Dispatch, result: str) -> passage.Receipt {
+    passage.Receipt { id: d.id.clone(), result: result.clone(), evidence: "observed-${d.command.revision}-$result" }
+}
+
+priv fn launched(r: passage.Request) -> passage.Session fails { passage.Invalid } {
+    let s = installed_example(r)?
+    let approval = s.dispatch()?
+    assert approval.command.rule == "budget-v2"
+    assert approval.command.key == "gpu"
+    s.receive(worker_answer(approval, "grant"))?
+    s.intent()?
+    s
+}
+
+test "interrupted submit is consumed once, a matching inspection precedes any retry" {
+    let r = gpu()
+    let s = launched(r)?
+    let submit = s.dispatch()?
+    assert submit.command.action == "submit"
+    assert !submit.attempt.is_empty()
+    assert submit.stable_key.len() == 64
+    assert !submit.seal.is_empty() && !submit.installation.is_empty()
+    let before = s.journal()
+    assert passage.progress(r, before)?.recovery_required
+    let other = r.clone()
+    other.epoch += 1
+    let other_dispatch = launched(other)?.dispatch()?
+    assert other_dispatch.stable_key == submit.stable_key
+    assert other_dispatch.attempt != submit.attempt
+    assert (try s.receive(worker_answer(other_dispatch, "accepted"))).is_err()
+    assert s.journal() == before
+    let restored = passage.recover(r, before)?
+    let inspection = restored.dispatch()?
+    assert inspection.command.action == "inspect"
+    assert inspection.attempt == submit.attempt && inspection.id != submit.id
+    assert (try restored.receive(worker_answer(submit, "accepted"))).is_err()
+    restored.receive(worker_answer(inspection, "absent"))?
+    assert restored.state().stage() is .Prepare
+    restored.intent()?
+    let send_again = restored.dispatch()?
+    assert send_again.stable_key == submit.stable_key
+    assert send_again.attempt != submit.attempt
+    assert send_again.id != submit.id
+    assert (try restored.receive(worker_answer(inspection, "absent"))).is_err()
+    restored.receive(worker_answer(send_again, "accepted"))?
+    assert restored.command().key == "collect"
+}
+
+test "late authoritative review is correlated, durable and allowed only for final inspection" {
+    let r = gpu()
+    let s = launched(r)?
+    let sending = s.dispatch()?
+    s.receive(worker_answer(sending, "lost"))?
+    let check = s.dispatch()?
+    s.receive(worker_answer(check, "unknown"))?
+    let original = s.journal()
+    let p = passage.progress(r, original)?
+    assert p.installed && p.state == "reconcile"
+    let .Some(review) = p.review else { fail passage.Invalid { message: "missing review" } }
+    assert review.command.action == "resolve"
+    assert review.attempt == sending.attempt
+    assert review.id != check.id
+    assert (try passage.resolve(r, original, worker_answer(check, "found"))).is_err()
+    assert (try passage.resolve(r, original, worker_answer(review, "grant"))).is_err()
+    let found = worker_answer(review, "found")
+    let revised = passage.resolve(r, original, found)?
+    assert revised.records.len() == original.records.len() + 1
+    assert revised.records[original.records.len() - 1].result == "unknown"
+    assert original == s.journal()
+    let live = passage.recover(r, revised)?
+    assert live.command().key == "collect"
+    assert (try passage.resolve(r, revised, found)).is_err()
+    let absent = passage.resolve(r, original, worker_answer(review, "absent"))?
+    assert passage.recover(r, absent)?.command().key == "gpu"
+    assert passage.recover(r, absent)?.state().stage() is .Prepare
+    revised.records[original.records.len()].command.key = "collect"
+    assert (try passage.recover(r, revised)).is_err()
+}
+
+test "denied approval or opaque loss cannot be bypassed with a resolution" {
+    let r = gpu()
+    let s = installed_example(r)?
+    let d = s.dispatch()?
+    s.receive(worker_answer(d, "deny"))?
+    assert passage.progress(r, s.journal())?.review.is_none()
+    assert (try passage.resolve(r, s.journal(), worker_answer(d, "found"))).is_err()
+    r.contracts[1].recovery = "opaque"
+    let t = launched(r)?
+    let send = t.dispatch()?
+    t.receive(worker_answer(send, "lost"))?
+    let check = t.dispatch()?
+    assert (try t.receive(worker_answer(check, "absent"))).is_err()
+    t.receive(worker_answer(check, "unknown"))?
+    assert passage.progress(r, t.journal())?.review.is_none()
+    assert (try passage.resolve(r, t.journal(), worker_answer(check, "found"))).is_err()
+}
+
+test "worker compare-and-append preserves unrelated runs, validates prefix and resists stale writers" {
+    let f = group()
+    let state = both_sealed(f)?
+    let readings = passage.work(f, state)?
+    for e in mut readings.entries { fill(mut e, "no", "absent-${e.run}") }
+    state = passage.advance(f, state, readings)?
+    let install = passage.work(f, state)?
+    for e in mut install.entries { fill(mut e, "installed", "owner-${e.run}") }
+    state = passage.advance(f, state, install)?
+    let first = passage.handoff(f, state, f.runs[0].run)?
+    let second = passage.handoff(f, state, f.runs[1].run)?
+    let s = passage.recover(f.runs[0], first)?
+    let t = passage.recover(f.runs[1], second)?
+    let different = passage.recover(f.runs[0], first)?
+    s.receive(worker_answer(s.dispatch()?, "grant"))?
+    t.receive(worker_answer(t.dispatch()?, "deny"))?
+    different.receive(worker_answer(different.dispatch()?, "deny"))?
+    let one = passage.checkpoint(f, state, first, s.journal())?
+    let two = passage.checkpoint(f, one, second, t.journal())?
+    assert passage.checkpoint(f, two, first, s.journal())? == two
+    assert (try passage.checkpoint(f, two, first, different.journal())).is_err()
+    let d = passage.dashboard(f, two)?
+    assert d.may_retire && d.target_holds == 1 && d.completed == 0
+    s.intent()?
+    assert (try passage.checkpoint(f, one, first, s.journal())).is_err()
+    let tampered = two.clone()
+    tampered.installations[0].records[3].command.revision += 1
+    assert (try passage.dashboard(f, tampered)).is_err()
+}
+
+test "restore an interrupted legacy question by reusing the sealed pre-install observations" {
+    let r = adaptive()
+    let s = passage.start(passage.compile(r)?)
+    respond_to(mut s, "sealed")?
+    respond_to(mut s, "unknown")?
+    let snap = passage.observations(r, s.journal())?
+    let a = passage.assess(r, snap)?
+    assert a.action == "ask" && a.next_probe != snap.readings[0].probe
+    snap.readings.push(observation("both", "yes"))
+    let replacement = passage.recover(r, passage.stage(r, snap)?)?
+    assert replacement.state().stage() is .Transfer
+    respond_to(mut replacement, "installed")?
+    assert (try passage.observations(r, replacement.journal())).is_err()
+}

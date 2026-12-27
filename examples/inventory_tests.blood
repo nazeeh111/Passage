@@ -1,0 +1,45 @@
+namespace examples
+
+test "three independently priced fallbacks cover each outage and reduce worst cost on inventory 489" {
+    let r = inventory(489)?
+    let d = passage.outages(r)?
+    assert d.worlds == 8 && d.scenarios == 11 && d.rows.len() == 88
+    assert d.reactive.transfers == 88 && d.hardened.transfers == 88
+    assert d.reactive.worst_cost == 24 && d.hardened.worst_cost == 19
+    assert d.balanced.transfers == 88 && d.balanced.worst_cost == 19
+    assert d.balanced.cost_sum <= d.hardened.cost_sum
+    assert passage.route(r, passage.harden(r, 1)?, passage.snapshot(r))?.policy_cost == 19
+    for row in d.rows {
+        let snap = sealed(r)
+        for step in row.balanced.path {
+            snap.readings.push(observation(step.probe, step.result))
+        }
+        let verdict = passage.assess(r, snap)?
+        assert verdict.action == "install" && verdict.cost_attempted == row.balanced.cost
+        let session = passage.recover(r, passage.stage(r, snap)?)?
+        respond_to(mut session, "installed")?
+        assert session.state().completed() == row.world
+    }
+}
+
+test "a looser approved ceiling trades worst price against total expenditure without losing coverage" {
+    let r = inventory(1368)?
+    let p = passage.harden(r, 1)?
+    let options = passage.tradeoffs(r, 1)?
+    assert options.minimum_transferable == 8 && options.cases == 80
+    assert options.points.len() >= 2 && options.points[0].worst == 16 && options.points[0].total == 934
+    assert options.points[1].worst == 17 && options.points[1].total <= 778
+    assert (try passage.budget(r, p, 15)).is_err()
+    assert (try passage.budget(r, p, std.u64.MAX)).is_err()
+    for point in options.points {
+        let selected = passage.budget(r, p, point.worst)?
+        let s = sealed(r)
+        let report = passage.route(r, selected, s)?
+        assert report.minimum_worst == 16 && report.policy_cost == point.worst
+        assert report.next_probe == point.first_probe && report.total_cost == .Some(point.total)
+        for step in report.example_path { s.readings.push(observation(step.probe, step.result)) }
+        let matched = passage.route(r, selected, s)?
+        assert matched.action == "install" && matched.spent == point.worst && matched.worst_remaining == 0
+        let _ = passage.stage(r, s)?
+    }
+}

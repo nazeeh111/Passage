@@ -72,6 +72,7 @@ pub fn adaptive() -> passage.Request {
 
 pub fn sample(name: str) -> passage.Request fails { passage.Invalid } {
     if name == "adaptive" { return adaptive() }
+    if name == "mirrors" { return mirrors() }
     if name == "frontier" { return frontier() }
     if name == "rename" {
         let r = gpu()

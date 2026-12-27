@@ -1,0 +1,18 @@
+{
+  "request": "cd36bc50840e4d7fe2542bb2dee4e2c6953903d6ab3ce7224561cede231f08ba",
+  "outages": 1,
+  "cases": 80,
+  "minimum_transferable": 8,
+  "points": [
+    {
+      "worst": 16,
+      "total": 934,
+      "first_probe": "status-2"
+    },
+    {
+      "worst": 17,
+      "total": 774,
+      "first_probe": "aggregate-1"
+    }
+  ]
+}

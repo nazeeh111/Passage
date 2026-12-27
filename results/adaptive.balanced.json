@@ -1,0 +1,670 @@
+{
+  "format": "passage-contingency/1",
+  "request": "95671ba4f208ba0eda62d01ee5e503dff15cd4071b59ae10b2170f8b85009e66",
+  "outages": 1,
+  "price": 11,
+  "decisions": [
+    {
+      "worlds": 1,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 1,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 5,
+      "down": 2,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 9
+    },
+    {
+      "worlds": 1,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 5,
+      "down": 8,
+      "action": "ask",
+      "probe": "any",
+      "price": 1
+    },
+    {
+      "worlds": 5,
+      "down": 0,
+      "action": "ask",
+      "probe": "any",
+      "price": 10
+    },
+    {
+      "worlds": 2,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 0,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 2,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 10,
+      "down": 4,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 9
+    },
+    {
+      "worlds": 2,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 8,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 10,
+      "down": 8,
+      "action": "ask",
+      "probe": "both",
+      "price": 1
+    },
+    {
+      "worlds": 10,
+      "down": 0,
+      "action": "ask",
+      "probe": "both",
+      "price": 10
+    },
+    {
+      "worlds": 1,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 2,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 4,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 6,
+      "down": 1,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 9
+    },
+    {
+      "worlds": 8,
+      "down": 1,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 12,
+      "down": 1,
+      "action": "ask",
+      "probe": "both",
+      "price": 1
+    },
+    {
+      "worlds": 14,
+      "down": 1,
+      "action": "ask",
+      "probe": "both",
+      "price": 10
+    },
+    {
+      "worlds": 3,
+      "down": 1,
+      "action": "ask",
+      "probe": "any",
+      "price": 1
+    },
+    {
+      "worlds": 7,
+      "down": 1,
+      "action": "ask",
+      "probe": "any",
+      "price": 10
+    },
+    {
+      "worlds": 15,
+      "down": 1,
+      "action": "ask",
+      "probe": "B-archive",
+      "price": 10
+    },
+    {
+      "worlds": 6,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 6,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 4,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 12,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 14,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 12,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 14,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 14,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 11
+    },
+    {
+      "worlds": 2,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 8,
+      "down": 2,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 10,
+      "down": 2,
+      "action": "ask",
+      "probe": "both",
+      "price": 1
+    },
+    {
+      "worlds": 3,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 7,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 12,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 15,
+      "down": 2,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 3,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 7,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 7,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 11
+    },
+    {
+      "worlds": 1,
+      "down": 4,
+      "action": "install",
+      "probe": "",
+      "price": 0
+    },
+    {
+      "worlds": 5,
+      "down": 4,
+      "action": "ask",
+      "probe": "any",
+      "price": 1
+    },
+    {
+      "worlds": 3,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 1
+    },
+    {
+      "worlds": 15,
+      "down": 4,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 10
+    },
+    {
+      "worlds": 15,
+      "down": 8,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 2
+    },
+    {
+      "worlds": 15,
+      "down": 0,
+      "action": "ask",
+      "probe": "A-status",
+      "price": 11
+    }
+  ],
+  "allocation": [
+    {
+      "decision": 10,
+      "credit": 9,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 9,
+      "credit": 9,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 12,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 11,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 13,
+      "credit": 9,
+      "attempts": 2,
+      "query": 3,
+      "worst": 9,
+      "total": 18
+    },
+    {
+      "decision": 10,
+      "credit": 1,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 9,
+      "credit": 1,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 15,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 14,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 16,
+      "credit": 1,
+      "attempts": 2,
+      "query": 2,
+      "worst": 1,
+      "total": 2
+    },
+    {
+      "decision": 17,
+      "credit": 10,
+      "attempts": 1,
+      "query": 2,
+      "worst": 10,
+      "total": 26
+    },
+    {
+      "decision": 1,
+      "credit": 9,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 0,
+      "credit": 9,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 3,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 2,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 4,
+      "credit": 9,
+      "attempts": 2,
+      "query": 3,
+      "worst": 9,
+      "total": 18
+    },
+    {
+      "decision": 1,
+      "credit": 1,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 0,
+      "credit": 1,
+      "attempts": 2,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 6,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 5,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 7,
+      "credit": 1,
+      "attempts": 2,
+      "query": 1,
+      "worst": 1,
+      "total": 2
+    },
+    {
+      "decision": 8,
+      "credit": 10,
+      "attempts": 1,
+      "query": 1,
+      "worst": 10,
+      "total": 26
+    },
+    {
+      "decision": 22,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 20,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 23,
+      "credit": 1,
+      "attempts": 2,
+      "query": 2,
+      "worst": 1,
+      "total": 2
+    },
+    {
+      "decision": 19,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 18,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 25,
+      "credit": 1,
+      "attempts": 2,
+      "query": 1,
+      "worst": 1,
+      "total": 2
+    },
+    {
+      "decision": 27,
+      "credit": 10,
+      "attempts": 1,
+      "query": 3,
+      "worst": 10,
+      "total": 40
+    },
+    {
+      "decision": 30,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 31,
+      "credit": 1,
+      "attempts": 2,
+      "query": 0,
+      "worst": 1,
+      "total": 2
+    },
+    {
+      "decision": 33,
+      "credit": 2,
+      "attempts": 1,
+      "query": 0,
+      "worst": 2,
+      "total": 10
+    },
+    {
+      "decision": 36,
+      "credit": 0,
+      "attempts": 3,
+      "query": 0,
+      "worst": 0,
+      "total": 0
+    },
+    {
+      "decision": 39,
+      "credit": 1,
+      "attempts": 2,
+      "query": 0,
+      "worst": 1,
+      "total": 2
+    },
+    {
+      "decision": 43,
+      "credit": 2,
+      "attempts": 1,
+      "query": 0,
+      "worst": 2,
+      "total": 10
+    },
+    {
+      "decision": 50,
+      "credit": 2,
+      "attempts": 1,
+      "query": 0,
+      "worst": 2,
+      "total": 8
+    },
+    {
+      "decision": 51,
+      "credit": 11,
+      "attempts": 0,
+      "query": 0,
+      "worst": 11,
+      "total": 112
+    }
+  ]
+}

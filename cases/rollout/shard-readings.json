@@ -1,0 +1,163 @@
+{
+  "run": "training-31",
+  "epoch": 3,
+  "request": "cb4a4e9fc3223ca7939776eb3f45bb47f483cad4c8c8b2dd020919296a4507bc",
+  "seal": "rehearsal-seal",
+  "readings": [
+    {
+      "probe": "status-0",
+      "result": "yes",
+      "evidence": "demo-shard-0"
+    },
+    {
+      "probe": "status-1",
+      "result": "no",
+      "evidence": "demo-shard-1"
+    },
+    {
+      "probe": "status-2",
+      "result": "yes",
+      "evidence": "demo-shard-2"
+    },
+    {
+      "probe": "status-3",
+      "result": "no",
+      "evidence": "demo-shard-3"
+    },
+    {
+      "probe": "status-4",
+      "result": "yes",
+      "evidence": "demo-shard-4"
+    },
+    {
+      "probe": "status-5",
+      "result": "no",
+      "evidence": "demo-shard-5"
+    },
+    {
+      "probe": "status-6",
+      "result": "yes",
+      "evidence": "demo-shard-6"
+    },
+    {
+      "probe": "status-7",
+      "result": "no",
+      "evidence": "demo-shard-7"
+    },
+    {
+      "probe": "status-8",
+      "result": "yes",
+      "evidence": "demo-shard-8"
+    },
+    {
+      "probe": "status-9",
+      "result": "no",
+      "evidence": "demo-shard-9"
+    },
+    {
+      "probe": "status-10",
+      "result": "yes",
+      "evidence": "demo-shard-10"
+    },
+    {
+      "probe": "status-11",
+      "result": "no",
+      "evidence": "demo-shard-11"
+    },
+    {
+      "probe": "status-12",
+      "result": "yes",
+      "evidence": "demo-shard-12"
+    },
+    {
+      "probe": "status-13",
+      "result": "no",
+      "evidence": "demo-shard-13"
+    },
+    {
+      "probe": "status-14",
+      "result": "yes",
+      "evidence": "demo-shard-14"
+    },
+    {
+      "probe": "status-15",
+      "result": "no",
+      "evidence": "demo-shard-15"
+    },
+    {
+      "probe": "status-16",
+      "result": "yes",
+      "evidence": "demo-shard-16"
+    },
+    {
+      "probe": "status-17",
+      "result": "no",
+      "evidence": "demo-shard-17"
+    },
+    {
+      "probe": "status-18",
+      "result": "yes",
+      "evidence": "demo-shard-18"
+    },
+    {
+      "probe": "status-19",
+      "result": "no",
+      "evidence": "demo-shard-19"
+    },
+    {
+      "probe": "status-20",
+      "result": "yes",
+      "evidence": "demo-shard-20"
+    },
+    {
+      "probe": "status-21",
+      "result": "no",
+      "evidence": "demo-shard-21"
+    },
+    {
+      "probe": "status-22",
+      "result": "yes",
+      "evidence": "demo-shard-22"
+    },
+    {
+      "probe": "status-23",
+      "result": "no",
+      "evidence": "demo-shard-23"
+    },
+    {
+      "probe": "status-24",
+      "result": "yes",
+      "evidence": "demo-shard-24"
+    },
+    {
+      "probe": "status-25",
+      "result": "no",
+      "evidence": "demo-shard-25"
+    },
+    {
+      "probe": "status-26",
+      "result": "yes",
+      "evidence": "demo-shard-26"
+    },
+    {
+      "probe": "status-27",
+      "result": "no",
+      "evidence": "demo-shard-27"
+    },
+    {
+      "probe": "status-28",
+      "result": "yes",
+      "evidence": "demo-shard-28"
+    },
+    {
+      "probe": "status-29",
+      "result": "no",
+      "evidence": "demo-shard-29"
+    },
+    {
+      "probe": "status-30",
+      "result": "yes",
+      "evidence": "demo-shard-30"
+    }
+  ]
+}

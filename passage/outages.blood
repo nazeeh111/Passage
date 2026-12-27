@@ -1,0 +1,156 @@
+namespace passage
+
+/// A replay over one fixed acceptance mask and at most one unavailable
+/// instrument. The compiler and policy do not see the hidden inputs.
+@derive(Eq, std.Json)
+pub struct DrillOutcome {
+    pub transferable: bool
+    pub cost: u64
+    pub path: Vec<Hypothesis>
+}
+
+@derive(Eq, std.Json)
+pub struct DrillRow {
+    pub world: u64
+    pub unavailable: str
+    pub compiled: DrillOutcome
+    pub reactive: DrillOutcome
+    pub hardened: DrillOutcome
+    pub balanced: DrillOutcome
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct DrillTotals {
+    pub transfers: u64 = 0
+    pub holds: u64 = 0
+    pub cost_sum: u64 = 0
+    pub worst_cost: u64 = 0
+}
+
+@derive(Eq, std.Json)
+pub struct Drill {
+    pub run: str
+    pub request: str
+    pub worlds: u64
+    pub scenarios: u64
+    pub compiled: DrillTotals
+    pub reactive: DrillTotals
+    pub hardened: DrillTotals
+    pub balanced: DrillTotals
+    pub rows: Vec<DrillRow>
+}
+
+priv fn tally_outage(mut t: DrillTotals, row: DrillOutcome) {
+    if row.transferable { t.transfers += 1 }
+    else { t.holds += 1 }
+    t.cost_sum += row.cost
+    t.worst_cost = std.num.max(t.worst_cost, row.cost)
+}
+
+priv fn observation_at(c: Cut, world: u64, unavailable: str, index: u64, mut out: DrillOutcome) -> str {
+    let probe = c.source.probes[index]
+    let answer = if probe.name == unavailable { "unknown" }
+        else if outcome(c, world, index) { "yes" }
+        else { "no" }
+    out.cost += probe.cost
+    out.path.push(Hypothesis { probe: probe.name.clone(), result: answer.clone() })
+    answer
+}
+
+priv fn compiled_path(b: Bridge, world: u64, unavailable: str) -> DrillOutcome {
+    let at: u64 = 0
+    let out = DrillOutcome { transferable: false, cost: 0, path: [] }
+    loop {
+        let ins = b.program.code[at]
+        if ins.op != "ask" {
+            out.transferable = ins.op == "transfer"
+            return out
+        }
+        let answer = observation_at(b.cut, world, unavailable, ins.query, mut out)
+        if answer == "unknown" { return out }
+        at = if answer == "yes" { ins.yes } else { ins.no }
+    }
+}
+
+/// Once a single outage is discovered the entire reserve has been spent.
+/// The remaining subpolicy is therefore the exact zero-failure optimum for
+/// that belief. Use it for the reactive control too, to isolate the benefit
+/// of choosing queries differently BEFORE an outage.
+priv fn follow_policy(c: Cut, p: Policy, a: PolicyAudit, world: u64, unavailable: str,
+    prefix: DrillOutcome) -> DrillOutcome fails { Invalid } {
+    let out = prefix.clone()
+    let state = Problem { worlds: universe(c.worlds.len()), down: 0 }
+    let step: u64 = 0
+    while step <= c.sensors.len() {
+        let q: u64 = 0
+        let result = ""
+        if step < prefix.path.len() {
+            q = probe_id(c.source, prefix.path[step].probe)?
+            result = prefix.path[step].result.clone()
+        } else {
+            let node = policy_row(c, a, p, state, out.cost, step)?
+            if node.action != "ask" {
+                out.transferable = node.action == "install"
+                return out
+            }
+            q = probe_id(c.source, node.probe)?
+            result = observation_at(c, world, unavailable, q, mut out)
+        }
+        if result == "unknown" { state.down |= bit(q) }
+        else if result == "yes" { state.worlds &= a.columns[q] }
+        else { state.worlds &= std.u64.MAX ^ a.columns[q] }
+        step += 1
+    }
+    fail invalid("too many observations in contingency drill")
+}
+
+/// Exhaust the healthy case and every single-probe outage. Compare a fixed
+/// executable, optimal repair after a failure, a minimax policy and its balanced refinement.
+/// Counts concern permission to hand off, never provider completion.
+pub fn outages(r: Request) -> Drill fails { Invalid } {
+    let b = compile(r)?
+    let c = b.cut
+    let budget = std.num.min(c.sensors.len(), 1)
+    let policy = harden(r, budget)?
+    let checked = validate_policy(c, policy)?
+    let balanced_plan = refine(c, policy, checked.audit, policy.price)?
+    let priced = validate_policy(c, balanced_plan)?
+    let audit = priced.report
+    let state = priced.audit
+    let empty = DrillOutcome { transferable: false, cost: 0, path: [] }
+    let report = Drill {
+        run: r.run.clone(), request: request_id(r), worlds: c.worlds.len(), scenarios: audit.scenarios
+        compiled: DrillTotals {}, reactive: DrillTotals {}, hardened: DrillTotals {}, balanced: DrillTotals {}, rows: []
+    }
+    let losses: Vec<str> = [""]
+    for q in r.probes { losses.push(q.name.clone()) }
+    let minimum = c.worlds.len()
+    for loss in losses {
+        let transfers: u64 = 0
+        for world in c.worlds {
+            let compiled = compiled_path(b, world, loss)
+            let missed = !compiled.path.is_empty() && compiled.path[compiled.path.len() - 1].result == "unknown"
+            let reactive = if missed { follow_policy(c, policy, state, world, loss, compiled)? }
+                else { compiled.clone() }
+            let hardened = follow_policy(c, policy, state, world, loss, empty)?
+            let balanced = follow_policy(c, balanced_plan, state, world, loss, empty)?
+            if reactive.transferable != hardened.transferable || balanced.transferable != hardened.transferable
+                || (compiled.transferable && !reactive.transferable) {
+                fail invalid("inconsistent coverage in outage drill")
+            }
+            if hardened.transferable { transfers += 1 }
+            tally_outage(mut report.compiled, compiled)
+            tally_outage(mut report.reactive, reactive)
+            tally_outage(mut report.hardened, hardened)
+            tally_outage(mut report.balanced, balanced)
+            report.rows.push(DrillRow { world, unavailable: loss.clone(), compiled, reactive, hardened, balanced })
+        }
+        minimum = std.num.min(minimum, transfers)
+    }
+    if report.hardened.worst_cost != policy.price || report.reactive.worst_cost < policy.price || minimum != audit.minimum_transferable
+        || report.balanced.worst_cost != policy.price || report.balanced.cost_sum > report.hardened.cost_sum
+        || audit.total_cost != .Some(report.balanced.cost_sum) {
+        fail invalid("certificate does not match exhaustive single-outage drill")
+    }
+    report
+}

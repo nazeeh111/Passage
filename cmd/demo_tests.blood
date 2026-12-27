@@ -1,0 +1,27 @@
+namespace passage_cli
+
+test "the offline tour replays three actual decisions and requires no provider or file" {
+    let d = rehearse()?
+    assert d.accepted.moved && d.absent.moved && !d.unknown.moved
+    assert d.accepted.completed == 5 && d.absent.completed == 5 && d.unknown.completed == 1
+    assert d.accepted.submits == 0 && d.absent.submits == 1
+    assert trace_text(d.absent).contains("inspect gpu")
+    assert trace_text(d.accepted).contains("submit release")
+    assert trace_text(d.absent).contains("budget-v2")
+    assert !trace_text(d.accepted).contains("budget-v2")
+    assert d.fanout.worlds == 2147483648
+    let text = demo_summary(d)
+    assert text.contains("12/20") && text.contains("20/20")
+    let html = demo_report(d)
+    assert html.contains("class='outcome unknown'") && html.contains("name='answer' checked")
+    assert html.contains("class='outcome absent'") && html.contains("class='outcome accepted'")
+    assert !html.contains("<script") && !html.contains("src=") && !html.contains(r"${")
+}
+
+test "standalone diagram is an SVG with both branches and meaningful descriptions" {
+    let b = passage.compile(examples.gpu())?
+    let svg = diagram(b.program())
+    assert svg.starts_with("<svg") && svg.ends_with("</svg>")
+    assert svg.contains("sealed-queue?") && svg.contains("NO") && svg.contains("YES")
+    assert !svg.contains("<script") && !svg.contains("<figure")
+}

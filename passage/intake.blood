@@ -1,0 +1,54 @@
+namespace passage
+
+/// Compact run-specific input. Payload overrides update both workflows and
+/// the canonical contract, never an existing historical event.
+@derive(Eq, std.Json)
+pub struct Payload { pub key: str, pub body: str }
+
+@derive(Eq, std.Json)
+pub struct RunInput {
+    pub run: str
+    pub epoch: u64
+    pub payloads: Vec<Payload>
+    pub history: Vec<Event>
+}
+
+pub fn instantiate(base: Request, row: RunInput) -> Request fails { Invalid } {
+    if !base.history.is_empty() { fail invalid("template must not contain a history") }
+    let result = base.clone()
+    result.run = row.run.clone()
+    result.epoch = row.epoch
+    let seen: Set<str> = []
+    for payload in row.payloads {
+        if !seen.insert(payload.key.clone()) { fail invalid("duplicate payload override") }
+        let i = index_of(base, payload.key)?
+        result.contracts[i].body = payload.body.clone()
+        for s in mut result.old.steps { if s.key == payload.key { s.body = payload.body.clone() } }
+        for s in mut result.next.steps { if s.key == payload.key { s.body = payload.body.clone() } }
+    }
+    result.history = row.history.clone()
+    let _ = planning_cut(result)?
+    result
+}
+
+/// Expand one definition and one JSON object per line into the existing Fleet
+/// representation. Never concatenate logs or infer a barrier from end-of-file.
+pub fn ingest(base: Request, lines: str, barrier: str) -> Fleet fails { Invalid } {
+    let _ = planning_cut(base)?
+    let fleet = Fleet { barrier: barrier.clone(), runs: [] }
+    let number: u64 = 0
+    let seen: Set<str> = []
+    for line in lines.lines() {
+        number += 1
+        if line.trim().is_empty() { continue }
+        if fleet.runs.len() >= 4096 { fail invalid("at most 4096 runs per rollout") }
+        let r = try {
+            let row = decode<RunInput>(line)?
+            if !seen.insert(row.run.clone()) { fail invalid("duplicate run") }
+            instantiate(base, row)?
+        } catch { Invalid { message } => fail invalid("line $number: $message") }
+        fleet.runs.push(r)
+    }
+    roster(fleet)?
+    fleet
+}

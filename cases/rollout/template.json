@@ -1,0 +1,137 @@
+{
+  "run": "template",
+  "epoch": 19,
+  "policy": "prospective",
+  "old": {
+    "version": "trainer-1",
+    "steps": [
+      {
+        "name": "freeze-input",
+        "key": "stage",
+        "body": "dataset-91",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "queue-training",
+        "key": "gpu",
+        "body": "train-a100-r17",
+        "after": [
+          "stage"
+        ],
+        "gates": [
+          "owner-v1"
+        ]
+      },
+      {
+        "name": "wait-for-output",
+        "key": "collect",
+        "body": "artifact-91",
+        "after": [
+          "gpu"
+        ],
+        "gates": []
+      },
+      {
+        "name": "release-reservation",
+        "key": "release",
+        "body": "reservation-12",
+        "after": [
+          "collect"
+        ],
+        "gates": []
+      }
+    ]
+  },
+  "next": {
+    "version": "trainer-2",
+    "steps": [
+      {
+        "name": "freeze-input",
+        "key": "stage",
+        "body": "dataset-91",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-training",
+        "key": "gpu",
+        "body": "train-a100-r17",
+        "after": [
+          "stage"
+        ],
+        "gates": [
+          "budget-v2"
+        ]
+      },
+      {
+        "name": "wait-for-output",
+        "key": "collect",
+        "body": "artifact-91",
+        "after": [
+          "gpu"
+        ],
+        "gates": []
+      },
+      {
+        "name": "publish-model",
+        "key": "publish",
+        "body": "model-91",
+        "after": [
+          "collect"
+        ],
+        "gates": [
+          "quality-v2"
+        ]
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "key": "stage",
+      "provider": "blobs",
+      "body": "dataset-91",
+      "mode": "keyed",
+      "recovery": "final"
+    },
+    {
+      "key": "gpu",
+      "provider": "queue",
+      "body": "train-a100-r17",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "collect",
+      "provider": "results",
+      "body": "artifact-91",
+      "mode": "keyed",
+      "recovery": "final"
+    },
+    {
+      "key": "release",
+      "provider": "capacity",
+      "body": "reservation-12",
+      "mode": "keyed",
+      "recovery": "final"
+    },
+    {
+      "key": "publish",
+      "provider": "registry",
+      "body": "model-91",
+      "mode": "keyed",
+      "recovery": "final"
+    }
+  ],
+  "history": [],
+  "probes": [
+    {
+      "name": "sealed-queue",
+      "keys": [
+        "gpu"
+      ],
+      "threshold": 1,
+      "cost": 1
+    }
+  ]
+}

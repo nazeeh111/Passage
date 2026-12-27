@@ -1,0 +1,113 @@
+namespace passage
+
+/// Secondary objective under an explicit price ceiling. An allocation points
+/// into the checked primary table and accounts for the cost and number of
+/// attempts already made. 'total' is an integer sum over consistent pairs
+/// (acceptance history, fixed outage set), with no probability assumptions.
+@derive(Copy, Eq, std.Json)
+pub struct Allocation {
+    pub decision: u64
+    pub credit: u64
+    pub attempts: u64
+    pub query: u64
+    pub worst: u64
+    pub total: u64
+}
+
+@derive(Copy, Eq, Hash, Ord)
+priv struct Allowance {
+    priv decision: u64
+    priv credit: u64
+    priv attempts: u64
+}
+
+priv struct Alternative {
+    priv query: u64
+    priv floor: u64
+    priv children: Vec<u64>
+}
+
+priv struct Economy {
+    priv indexes: Map<Allowance, u64>
+    priv rows: Vec<Allocation>
+}
+
+/// Sum of binomial coefficients for possible additional outage sets.
+/// Already attempted probes have a known availability. Their identities
+/// need not be stored because a useful split cannot be a repeat.
+priv fn scenarios_left(untried: u64, reserve: u64) -> u64 {
+    let term: u64 = 1
+    let total: u64 = 1
+    for d in 0..std.num.min(untried, reserve) {
+        term = (term * (untried - d)) / (d + 1)
+        total += term
+    }
+    total
+}
+
+priv fn allocate(c: Cut, p: Policy, a: PolicyAudit, key: Allowance, mut m: Economy) -> Allocation fails { Invalid } {
+    if m.indexes.lookup(key) is .Some(at) { return m.rows[at] }
+    let node = p.decisions[key.decision]
+    let remaining = c.sensors.len() - key.attempts
+    let cases = count(node.worlds) * scenarios_left(remaining, p.outages - count(node.down))
+    let best = Allocation {
+        decision: key.decision, credit: key.credit, attempts: key.attempts, query: 0, worst: 0
+        total: if node.action == "ask" { std.u64.MAX } else { 0 }
+    }
+    for choice in a.alternatives[key.decision] {
+        // This lower bound excludes choices that cannot meet the root
+        // guarantee. Do not minimize worst cost afresh on the cheaper branch.
+        if choice.floor > key.credit { continue }
+        let cost = c.source.probes[choice.query].cost
+        let sum = cost * cases
+        let maximum: u64 = 0
+        for child in choice.children {
+            let next = Allowance { decision: child, credit: key.credit - cost, attempts: key.attempts + 1 }
+            let result = allocate(c, p, a, next, mut m)?
+            sum += result.total
+            maximum = std.num.max(maximum, result.worst)
+        }
+        if sum < best.total || (sum == best.total && cost + maximum < best.worst) {
+            best.total = sum
+            best.worst = cost + maximum
+            best.query = choice.query
+        }
+    }
+    if best.total == std.u64.MAX { fail invalid("no affordable continuation") }
+    if m.rows.len() >= MAX_DECISIONS { fail invalid("balanced policy exceeds 32768 budget states, use the minimax policy") }
+    m.indexes.insert(key, m.rows.len())
+    m.rows.push(best)
+    best
+}
+
+priv fn allowance(p: Policy) -> u64 {
+    if p.allocation.is_empty() { return p.price }
+    p.allocation[p.allocation.len() - 1].credit
+}
+
+priv fn refine(c: Cut, p: Policy, a: PolicyAudit, limit: u64) -> Policy fails { Invalid } {
+    if limit < p.price || limit > price(c, universe(c.sensors.len())) {
+        fail invalid("ceiling outside the interval from minimax price to full survey cost")
+    }
+    let m = Economy { indexes: [], rows: [] }
+    let root = Allowance { decision: p.decisions.len() - 1, credit: limit, attempts: 0 }
+    let _ = allocate(c, p, a, root, mut m)?
+    let result = p.clone()
+    result.allocation = m.rows
+    result
+}
+
+/// Refine a valid contingency proof. The price and maximal per-outage
+/// coverage stay unchanged. Only an unused portion of that price, on any
+/// particular branch, can be spent differently.
+pub fn balance(r: Request, p: Policy) -> Policy fails { Invalid } {
+    budget(r, p, p.price)?
+}
+
+/// A higher ceiling is an explicit operator choice. This does not change
+/// the fixed availability scenarios or the maximal coverage requirement.
+pub fn budget(r: Request, p: Policy, ceiling: u64) -> Policy fails { Invalid } {
+    let c = prepare(r)?
+    let checked = validate_policy(c, p)?
+    refine(c, p, checked.audit, ceiling)?
+}

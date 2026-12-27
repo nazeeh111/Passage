@@ -231,7 +231,14 @@ priv fn transition(b: Bridge, s: State, result: str) -> State fails { Invalid } 
 }
 
 priv fn check_reply(s: Session, r: Reply) -> State fails { Invalid } {
-    if r.command != operation(s.bridge, s.state, s.records.len()) { fail invalid("stale or misbound reply") }
+    let before = s.state
+    if r.command.action == "resolve" {
+        if r.command != resolve_op(s)? || (r.result != "found" && r.result != "absent") {
+            fail invalid("resolution requires a bound final inspection")
+        }
+        before.phase = .Inspect
+        before.stop = .None
+    } else if r.command != operation(s.bridge, s.state, s.records.len()) { fail invalid("stale or misbound reply") }
     if !token(r.evidence) { fail invalid("missing evidence reference") }
     if r.result == "accepted" || r.result == "found" {
         for h in s.bridge.cut.source.history {
@@ -243,7 +250,7 @@ priv fn check_reply(s: Session, r: Reply) -> State fails { Invalid } {
             }
         }
     }
-    transition(s.bridge, s.state, r.result)?
+    transition(s.bridge, before, r.result)?
 }
 
 /// Record a correlated observation. Invalid replies leave both log and state unchanged.
@@ -260,7 +267,7 @@ pub fn Session.record(mut s: Session, reply: Reply) fails { Invalid } {
 /// Validate every recorded response against the trusted request and program.
 /// This is read-only replay. A replay cannot reissue a prepared submission.
 priv fn reconstruct(r: Request, j: Journal) -> Session fails { Invalid } {
-    let b = load(r, j.program)?
+    let b = if j.program.format == GUARDED { verify_guarded(r, j)? } else { load(r, j.program)? }
     let s = start(move b)
     for reply in j.records { s.record(reply)? }
     s

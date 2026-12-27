@@ -77,7 +77,7 @@ pub fn drain(f: Fleet, journals: Vec<Journal>) -> Drain fails { Invalid } {
             if s.state.phase is .Reconcile { result.quarantined.push(r.run.clone()) }
             if !(s.state.phase is .Complete) { result.unfinished.push(r.run.clone()) }
         } else {
-            let _ = prepare(r)?
+            let _ = planning_cut(r)?
             result.outstanding.push(r.run.clone())
             result.unfinished.push(r.run.clone())
         }

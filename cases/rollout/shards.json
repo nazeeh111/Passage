@@ -1,0 +1,1123 @@
+{
+  "run": "training-31",
+  "epoch": 3,
+  "policy": "prospective",
+  "old": {
+    "version": "batch-v1",
+    "steps": [
+      {
+        "name": "start-0",
+        "key": "shard-0",
+        "body": "train-0",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-1",
+        "key": "shard-1",
+        "body": "train-1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-2",
+        "key": "shard-2",
+        "body": "train-2",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-3",
+        "key": "shard-3",
+        "body": "train-3",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-4",
+        "key": "shard-4",
+        "body": "train-4",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-5",
+        "key": "shard-5",
+        "body": "train-5",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-6",
+        "key": "shard-6",
+        "body": "train-6",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-7",
+        "key": "shard-7",
+        "body": "train-7",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-8",
+        "key": "shard-8",
+        "body": "train-8",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-9",
+        "key": "shard-9",
+        "body": "train-9",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-10",
+        "key": "shard-10",
+        "body": "train-10",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-11",
+        "key": "shard-11",
+        "body": "train-11",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-12",
+        "key": "shard-12",
+        "body": "train-12",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-13",
+        "key": "shard-13",
+        "body": "train-13",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-14",
+        "key": "shard-14",
+        "body": "train-14",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-15",
+        "key": "shard-15",
+        "body": "train-15",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-16",
+        "key": "shard-16",
+        "body": "train-16",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-17",
+        "key": "shard-17",
+        "body": "train-17",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-18",
+        "key": "shard-18",
+        "body": "train-18",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-19",
+        "key": "shard-19",
+        "body": "train-19",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-20",
+        "key": "shard-20",
+        "body": "train-20",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-21",
+        "key": "shard-21",
+        "body": "train-21",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-22",
+        "key": "shard-22",
+        "body": "train-22",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-23",
+        "key": "shard-23",
+        "body": "train-23",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-24",
+        "key": "shard-24",
+        "body": "train-24",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-25",
+        "key": "shard-25",
+        "body": "train-25",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-26",
+        "key": "shard-26",
+        "body": "train-26",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-27",
+        "key": "shard-27",
+        "body": "train-27",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-28",
+        "key": "shard-28",
+        "body": "train-28",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-29",
+        "key": "shard-29",
+        "body": "train-29",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-30",
+        "key": "shard-30",
+        "body": "train-30",
+        "after": [],
+        "gates": []
+      }
+    ]
+  },
+  "next": {
+    "version": "batch-v2",
+    "steps": [
+      {
+        "name": "submit-0",
+        "key": "shard-0",
+        "body": "train-0",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-1",
+        "key": "shard-1",
+        "body": "train-1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-2",
+        "key": "shard-2",
+        "body": "train-2",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-3",
+        "key": "shard-3",
+        "body": "train-3",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-4",
+        "key": "shard-4",
+        "body": "train-4",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-5",
+        "key": "shard-5",
+        "body": "train-5",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-6",
+        "key": "shard-6",
+        "body": "train-6",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-7",
+        "key": "shard-7",
+        "body": "train-7",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-8",
+        "key": "shard-8",
+        "body": "train-8",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-9",
+        "key": "shard-9",
+        "body": "train-9",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-10",
+        "key": "shard-10",
+        "body": "train-10",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-11",
+        "key": "shard-11",
+        "body": "train-11",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-12",
+        "key": "shard-12",
+        "body": "train-12",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-13",
+        "key": "shard-13",
+        "body": "train-13",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-14",
+        "key": "shard-14",
+        "body": "train-14",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-15",
+        "key": "shard-15",
+        "body": "train-15",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-16",
+        "key": "shard-16",
+        "body": "train-16",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-17",
+        "key": "shard-17",
+        "body": "train-17",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-18",
+        "key": "shard-18",
+        "body": "train-18",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-19",
+        "key": "shard-19",
+        "body": "train-19",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-20",
+        "key": "shard-20",
+        "body": "train-20",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-21",
+        "key": "shard-21",
+        "body": "train-21",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-22",
+        "key": "shard-22",
+        "body": "train-22",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-23",
+        "key": "shard-23",
+        "body": "train-23",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-24",
+        "key": "shard-24",
+        "body": "train-24",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-25",
+        "key": "shard-25",
+        "body": "train-25",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-26",
+        "key": "shard-26",
+        "body": "train-26",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-27",
+        "key": "shard-27",
+        "body": "train-27",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-28",
+        "key": "shard-28",
+        "body": "train-28",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-29",
+        "key": "shard-29",
+        "body": "train-29",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-30",
+        "key": "shard-30",
+        "body": "train-30",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "aggregate",
+        "key": "join",
+        "body": "result",
+        "after": [
+          "shard-0",
+          "shard-1",
+          "shard-2",
+          "shard-3",
+          "shard-4",
+          "shard-5",
+          "shard-6",
+          "shard-7",
+          "shard-8",
+          "shard-9",
+          "shard-10",
+          "shard-11",
+          "shard-12",
+          "shard-13",
+          "shard-14",
+          "shard-15",
+          "shard-16",
+          "shard-17",
+          "shard-18",
+          "shard-19",
+          "shard-20",
+          "shard-21",
+          "shard-22",
+          "shard-23",
+          "shard-24",
+          "shard-25",
+          "shard-26",
+          "shard-27",
+          "shard-28",
+          "shard-29",
+          "shard-30"
+        ],
+        "gates": [
+          "publish-v2"
+        ]
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "key": "shard-0",
+      "provider": "compute",
+      "body": "train-0",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-1",
+      "provider": "compute",
+      "body": "train-1",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-2",
+      "provider": "compute",
+      "body": "train-2",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-3",
+      "provider": "compute",
+      "body": "train-3",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-4",
+      "provider": "compute",
+      "body": "train-4",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-5",
+      "provider": "compute",
+      "body": "train-5",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-6",
+      "provider": "compute",
+      "body": "train-6",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-7",
+      "provider": "compute",
+      "body": "train-7",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-8",
+      "provider": "compute",
+      "body": "train-8",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-9",
+      "provider": "compute",
+      "body": "train-9",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-10",
+      "provider": "compute",
+      "body": "train-10",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-11",
+      "provider": "compute",
+      "body": "train-11",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-12",
+      "provider": "compute",
+      "body": "train-12",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-13",
+      "provider": "compute",
+      "body": "train-13",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-14",
+      "provider": "compute",
+      "body": "train-14",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-15",
+      "provider": "compute",
+      "body": "train-15",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-16",
+      "provider": "compute",
+      "body": "train-16",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-17",
+      "provider": "compute",
+      "body": "train-17",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-18",
+      "provider": "compute",
+      "body": "train-18",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-19",
+      "provider": "compute",
+      "body": "train-19",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-20",
+      "provider": "compute",
+      "body": "train-20",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-21",
+      "provider": "compute",
+      "body": "train-21",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-22",
+      "provider": "compute",
+      "body": "train-22",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-23",
+      "provider": "compute",
+      "body": "train-23",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-24",
+      "provider": "compute",
+      "body": "train-24",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-25",
+      "provider": "compute",
+      "body": "train-25",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-26",
+      "provider": "compute",
+      "body": "train-26",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-27",
+      "provider": "compute",
+      "body": "train-27",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-28",
+      "provider": "compute",
+      "body": "train-28",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-29",
+      "provider": "compute",
+      "body": "train-29",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-30",
+      "provider": "compute",
+      "body": "train-30",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "join",
+      "provider": "artifacts",
+      "body": "result",
+      "mode": "keyed",
+      "recovery": "final"
+    }
+  ],
+  "history": [
+    {
+      "kind": "send",
+      "key": "shard-0",
+      "value": "train-0"
+    },
+    {
+      "kind": "send",
+      "key": "shard-1",
+      "value": "train-1"
+    },
+    {
+      "kind": "send",
+      "key": "shard-2",
+      "value": "train-2"
+    },
+    {
+      "kind": "send",
+      "key": "shard-3",
+      "value": "train-3"
+    },
+    {
+      "kind": "send",
+      "key": "shard-4",
+      "value": "train-4"
+    },
+    {
+      "kind": "send",
+      "key": "shard-5",
+      "value": "train-5"
+    },
+    {
+      "kind": "send",
+      "key": "shard-6",
+      "value": "train-6"
+    },
+    {
+      "kind": "send",
+      "key": "shard-7",
+      "value": "train-7"
+    },
+    {
+      "kind": "send",
+      "key": "shard-8",
+      "value": "train-8"
+    },
+    {
+      "kind": "send",
+      "key": "shard-9",
+      "value": "train-9"
+    },
+    {
+      "kind": "send",
+      "key": "shard-10",
+      "value": "train-10"
+    },
+    {
+      "kind": "send",
+      "key": "shard-11",
+      "value": "train-11"
+    },
+    {
+      "kind": "send",
+      "key": "shard-12",
+      "value": "train-12"
+    },
+    {
+      "kind": "send",
+      "key": "shard-13",
+      "value": "train-13"
+    },
+    {
+      "kind": "send",
+      "key": "shard-14",
+      "value": "train-14"
+    },
+    {
+      "kind": "send",
+      "key": "shard-15",
+      "value": "train-15"
+    },
+    {
+      "kind": "send",
+      "key": "shard-16",
+      "value": "train-16"
+    },
+    {
+      "kind": "send",
+      "key": "shard-17",
+      "value": "train-17"
+    },
+    {
+      "kind": "send",
+      "key": "shard-18",
+      "value": "train-18"
+    },
+    {
+      "kind": "send",
+      "key": "shard-19",
+      "value": "train-19"
+    },
+    {
+      "kind": "send",
+      "key": "shard-20",
+      "value": "train-20"
+    },
+    {
+      "kind": "send",
+      "key": "shard-21",
+      "value": "train-21"
+    },
+    {
+      "kind": "send",
+      "key": "shard-22",
+      "value": "train-22"
+    },
+    {
+      "kind": "send",
+      "key": "shard-23",
+      "value": "train-23"
+    },
+    {
+      "kind": "send",
+      "key": "shard-24",
+      "value": "train-24"
+    },
+    {
+      "kind": "send",
+      "key": "shard-25",
+      "value": "train-25"
+    },
+    {
+      "kind": "send",
+      "key": "shard-26",
+      "value": "train-26"
+    },
+    {
+      "kind": "send",
+      "key": "shard-27",
+      "value": "train-27"
+    },
+    {
+      "kind": "send",
+      "key": "shard-28",
+      "value": "train-28"
+    },
+    {
+      "kind": "send",
+      "key": "shard-29",
+      "value": "train-29"
+    },
+    {
+      "kind": "send",
+      "key": "shard-30",
+      "value": "train-30"
+    }
+  ],
+  "probes": [
+    {
+      "name": "status-0",
+      "keys": [
+        "shard-0"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-1",
+      "keys": [
+        "shard-1"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-2",
+      "keys": [
+        "shard-2"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-3",
+      "keys": [
+        "shard-3"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-4",
+      "keys": [
+        "shard-4"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-5",
+      "keys": [
+        "shard-5"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-6",
+      "keys": [
+        "shard-6"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-7",
+      "keys": [
+        "shard-7"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-8",
+      "keys": [
+        "shard-8"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-9",
+      "keys": [
+        "shard-9"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-10",
+      "keys": [
+        "shard-10"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-11",
+      "keys": [
+        "shard-11"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-12",
+      "keys": [
+        "shard-12"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-13",
+      "keys": [
+        "shard-13"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-14",
+      "keys": [
+        "shard-14"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-15",
+      "keys": [
+        "shard-15"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-16",
+      "keys": [
+        "shard-16"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-17",
+      "keys": [
+        "shard-17"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-18",
+      "keys": [
+        "shard-18"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-19",
+      "keys": [
+        "shard-19"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-20",
+      "keys": [
+        "shard-20"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-21",
+      "keys": [
+        "shard-21"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-22",
+      "keys": [
+        "shard-22"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-23",
+      "keys": [
+        "shard-23"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-24",
+      "keys": [
+        "shard-24"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-25",
+      "keys": [
+        "shard-25"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-26",
+      "keys": [
+        "shard-26"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-27",
+      "keys": [
+        "shard-27"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-28",
+      "keys": [
+        "shard-28"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-29",
+      "keys": [
+        "shard-29"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-30",
+      "keys": [
+        "shard-30"
+      ],
+      "threshold": 1,
+      "cost": 1
+    }
+  ]
+}

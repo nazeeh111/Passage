@@ -1,0 +1,136 @@
+namespace passage_cli
+
+priv const ROLLOUT_BYTES: u64 = 67108864
+
+priv fn fleet_file<T: std.Json>(path: str) -> T needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, ROLLOUT_BYTES)?
+    let text = bytes.to_str() catch { std.Malformed { .. } => fail bad("expected UTF-8 in $path") }
+    passage.decode<T>(text)?
+}
+
+priv fn encode_rollout(value: passage.Rollout, limit: u64) -> str fails { passage.Invalid } {
+    let bytes = std.json.encode(value)
+    let reserve: u64 = 0
+    for journal in value.installations { reserve += recovery_space(journal) }
+    if bytes.len() + reserve > limit { fail bad("rollout has insufficient recovery space, use smaller cohorts") }
+    bytes
+}
+
+priv fn save_rollout(path: str, value: passage.Rollout) needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    let bytes = encode_rollout(value, ROLLOUT_BYTES)?
+    std.sys.Fs.write_durable(path, bytes, .Stable)?
+    if fleet_file<passage.Rollout>(path)? != value { fail bad("rollout readback mismatch, reload before retrying") }
+}
+
+priv fn labels(items: Vec<str>) -> str {
+    if items.is_empty() { return "-" }
+    std.text.join(items, ", ")
+}
+
+priv fn guidance(row: passage.RunStatus) -> str {
+    let a = row.assessment
+    if row.installed { return "target ${row.target_command}" }
+    if a.action == "seal" { return "exclude older writers" }
+    if a.action == "ask" { return "ask ${labels(a.parallel_probes)}" }
+    if a.action == "install" {
+        if a.next_keys.is_empty() { return "preserve all effects" }
+        return "transfer [${labels(a.next_keys)}]"
+    }
+    if !a.need_receipts.is_empty() { return "${a.reason}, need [${labels(a.need_receipts)}]" }
+    a.reason.clone()
+}
+
+priv fn summary(d: passage.Dashboard) -> str {
+    let gate = if d.may_retire { "RETIRE" } else { "KEEP" }
+    let admission = if d.admission_closed { "closed" } else { "open" }
+    let text = "PASSAGE / ${d.old} -> ${d.next}   revision ${d.revision}\n"
+    text.push("$gate ${d.old}   admission $admission   installed ${d.installed}/${d.runs}\n")
+    text.push("seal ${d.waiting_for_seal}   ask ${d.waiting_for_evidence}   review ${d.manual_review}   ready ${d.ready}\n")
+    text.push("completed ${d.completed}/${d.runs}   held by target ${d.target_holds}\n")
+    text.push("query cost spent ${d.cost_spent}   worst remaining query cost ${d.worst_additional_cost}\n\n")
+    for row in d.rows {
+        let a = row.assessment
+        text.push("${row.run}   ${a.action}   ${a.transferable}/${a.possible}   ${guidance(row)}\n")
+    }
+    text
+}
+
+priv fn start_rollout(f: passage.Fleet, path: str) -> str
+    needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    let state = passage.begin_rollout(f)?
+    let first = passage.dashboard(f, state)?
+    let lock = std.sys.Fs.lock_path(path)?
+    defer std.sys.Fs.Lock.release(move lock)
+    if std.sys.Fs.exists(path)? { fail bad("state already exists, use rollout status") }
+    save_rollout(path, state)?
+    summary(first)
+}
+
+priv fn update_rollout(f: passage.Fleet, path: str, batch: passage.Batch) -> str
+    needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    let lock = std.sys.Fs.lock_path(path)?
+    defer std.sys.Fs.Lock.release(move lock)
+    let old = fleet_file<passage.Rollout>(path)?
+    let next = passage.advance(f, old, batch)?
+    let checked = passage.dashboard(f, next)?
+    if old == next { return "Already recorded revision ${batch.revision}. No changes.\n${summary(checked)}" }
+    save_rollout(path, next)?
+    summary(checked)
+}
+
+priv fn rollout(args: Vec<str>) -> str needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    let n = args.len()
+    if n < 3 { fail bad(usage()) }
+    let cmd = args[1]
+    let f = fleet_file<passage.Fleet>(args[2])?
+    if cmd == "plan" && n == 3 {
+        let state = passage.begin_rollout(f)?
+        return summary(passage.dashboard(f, state)?)
+    }
+    if cmd == "resolve" && n == 6 {
+        let location = Location { path: args[3].clone(), run: args[4].clone(), fleet: .Some(f.clone()) }
+        let source = fetch_journal(location)?.program.source
+        return resolve_worker(location, source, read<passage.Receipt>(args[5])?)?
+    }
+    if n < 4 || n > 5 { fail bad(usage()) }
+    let path = args[3]
+    if cmd == "init" && n == 4 { return start_rollout(f, path)? }
+    if cmd == "apply" && n == 5 { return update_rollout(f, path, fleet_file<passage.Batch>(args[4])?)? }
+    let state = fleet_file<passage.Rollout>(path)?
+    if n == 4 {
+        if cmd == "work" { return passage.json(passage.work(f, state)?) }
+        if cmd == "effective" { return passage.json(passage.effective_roster(f, state)?) }
+        if cmd == "closure" { return passage.json(passage.closure_form(f, state)?) }
+        let report = passage.dashboard(f, state)?
+        if cmd == "status" { return summary(report) }
+        if cmd == "json" || cmd == "gate" { return passage.json(report) }
+        if cmd == "report" { return rollout_report(report) }
+    }
+    if n == 5 {
+        if cmd == "request" { return passage.json(passage.rollout_request(f, state, args[4])?) }
+        if cmd == "findings" { return passage.json(passage.findings(f, state, args[4])?) }
+        if cmd == "offer" { return std.json.encode(passage.offer(f, state, args[4])?) }
+        if cmd == "snapshot" { return passage.json(passage.snapshot_for(f, state, args[4])?) }
+        if cmd == "export" { return passage.json(passage.handoff(f, state, args[4])?) }
+        if cmd == "rebase" {
+            let batch = fleet_file<passage.Batch>(args[4])?
+            return passage.json(passage.rebase_installations(f, state, batch)?)
+        }
+        if cmd == "preview" {
+            let batch = fleet_file<passage.Batch>(args[4])?
+            let next = passage.advance(f, state, batch)?
+            let _ = encode_rollout(next, ROLLOUT_BYTES)?
+            let view = passage.dashboard(f, next)?
+            return "PREVIEW ONLY / no changes written\n${summary(view)}"
+        }
+    }
+    fail bad(usage())
+}
+
+priv fn exit_code(args: Vec<str>, text: str) -> u8 fails { passage.Invalid } {
+    if args.len() == 4 && args[0] == "rollout" && args[1] == "gate" {
+        let verdict = passage.decode<passage.Dashboard>(text)?
+        if !verdict.may_retire { return 3 }
+    }
+    0
+}

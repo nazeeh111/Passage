@@ -1,0 +1,168 @@
+namespace examples
+
+priv fn group() -> passage.Fleet {
+    let first = gpu()
+    let second = gpu()
+    second.run = "GPU-38"
+    passage.Fleet { barrier: "admission-closed", runs: [first, second] }
+}
+
+priv fn fill(mut entry: passage.Entry, result: str, evidence: str) {
+    entry.result = result.clone()
+    entry.evidence = evidence.clone()
+}
+
+priv fn both_sealed(f: passage.Fleet) -> passage.Rollout fails { passage.Invalid } {
+    let initial = passage.begin_rollout(f)?
+    let batch = passage.work(f, initial)?
+    fill(mut batch.entries[0], "sealed", "seal-left")
+    fill(mut batch.entries[1], "sealed", "seal-right")
+    passage.advance(f, initial, batch)?
+}
+
+test "receipt batches validate all-or-none, replay exactly and reject stale approvals" {
+    let f = group()
+    let original = both_sealed(f)?
+    let batch = passage.work(f, original)?
+    assert batch.entries[0].action == "ask"
+    fill(mut batch.entries[0], "yes", "found")
+    fill(mut batch.entries[1], "no", "absent")
+    let tampered = batch.clone()
+    tampered.entries[1].seal = "seal-left"
+    assert (try passage.advance(f, original, tampered)).is_err()
+    assert passage.dashboard(f, original)?.waiting_for_evidence == 2
+    let after = passage.advance(f, original, batch)?
+    assert passage.dashboard(f, after)?.ready == 2
+    assert passage.advance(f, after, batch)? == after
+    assert (try passage.advance(f, after, tampered)).is_err()
+    let approvals = passage.work(f, after)?
+    assert approvals.entries[0].action == "install"
+    let destination = approvals.entries[0].subject.clone()
+    let wrong = approvals.entries[1].subject.clone()
+    approvals.entries[0].subject = wrong
+    fill(mut approvals.entries[0], "installed", "target-37")
+    fill(mut approvals.entries[1], "installed", "target-38")
+    assert (try passage.advance(f, after, approvals)).is_err()
+    approvals.entries[0].subject = destination
+    let final = passage.advance(f, after, approvals)?
+    let d = passage.dashboard(f, final)?
+    assert d.may_retire
+    assert d.rows[0].target_command == "prepare collect"
+    assert d.rows[1].target_command == "approve gpu budget-v2"
+    assert passage.advance(f, final, batch)? == final
+    let saved = passage.handoff(f, final, f.runs[1].run)?
+    let s = passage.recover(f.runs[1], saved)?
+    assert s.command().action == "approve"
+    assert s.command().rule == "budget-v2"
+    assert passage.drain(f, final.installations)?.may_retire
+    final.installations[0].records[1].result = "no"
+    assert (try passage.dashboard(f, final)).is_err()
+}
+
+test "restoring a probe can clear a hold, while one move alone cannot release the fleet" {
+    let f = group()
+    let first = both_sealed(f)?
+    let batch = passage.work(f, first)?
+    fill(mut batch.entries[0], "unknown", "timeout")
+    fill(mut batch.entries[1], "yes", "found")
+    let held = passage.advance(f, first, batch)?
+    assert passage.dashboard(f, held)?.manual_review == 1
+    let retry = passage.work(f, held)?
+    assert retry.entries[0].action == "ask"
+    assert retry.entries[1].action == "install"
+    fill(mut retry.entries[0], "no", "final-absence")
+    fill(mut retry.entries[1], "installed", "handoff")
+    let partial = passage.advance(f, held, retry)?
+    let d = passage.dashboard(f, partial)?
+    assert d.cost_spent == 3
+    assert d.rows[0].cost_spent == 2 && d.rows[0].assessment.cost_attempted == 1
+    assert passage.dashboard(f, passage.advance(f, partial, retry)?)?.cost_spent == 3
+    assert d.installed == 1
+    assert !d.may_retire
+    assert d.ready == 1
+    let old = passage.work(f, partial)?
+    f.barrier = "different-tenant"
+    assert (try passage.advance(f, partial, old)).is_err()
+}
+
+test "rollout rejects a fabricated installation even when the program is valid" {
+    let f = group()
+    let pending = both_sealed(f)?
+    let s = passage.snapshot_for(f, pending, "GPU-37")?
+    s.readings.push(passage.Reading { probe: "sealed-queue", result: "yes", evidence: "a" })
+    let candidate = passage.stage(f.runs[0], s)?
+    pending.installations.push(candidate)
+    assert (try passage.handoff(f, pending, "GPU-37")).is_err()
+    assert (try passage.work(f, pending)).is_err()
+}
+
+test "one template can bind different payloads, but never rewrite historical send bodies" {
+    let base = gpu()
+    let row = passage.RunInput {
+        run: "different", epoch: 2, payloads: [passage.Payload { key: "gpu", body: "new-job" }]
+        history: base.history.clone()
+    }
+    base.history.clear()
+    assert (try passage.instantiate(base, row)).is_err()
+    row.history[3].value = "new-job"
+    let line = std.json.encode(row)
+    let f = passage.ingest(base, line, "closed")?
+    assert f.runs[0].old.steps[1].body == "new-job"
+    assert f.runs[0].next.steps[1].body == "new-job"
+    assert f.runs[0].contracts[1].body == "new-job"
+    assert (try passage.ingest(base, "$line\n$line", "closed")).is_err()
+    assert (try passage.ingest(base, "", "closed")).is_err()
+}
+
+test "a late cheaper answer cannot displace an in-flight installation and other jobs cannot strand its receipt" {
+    let f = group()
+    let mirror = f.runs[0].probes[0].clone()
+    mirror.name = "archive"
+    mirror.cost = 9
+    f.runs[0].probes.push(mirror)
+    let start = both_sealed(f)?
+    let archive = passage.work(f, start)?
+    archive.entries = archive.entries.slice(0, 1)
+    archive.entries[0].subject = "archive"
+    fill(mut archive.entries[0], "yes", "final-archive")
+    let ready = passage.advance(f, start, archive)?
+    let offered = passage.offer(f, ready, "GPU-37")?
+    let proposed = passage.work(f, ready)?
+    let ack = proposed.clone()
+    ack.entries = ack.entries.slice(0, 1)
+    fill(mut ack.entries[0], "installed", "target-commit")
+    assert ack.entries[0].subject == passage.fingerprint(std.json.encode(offered))
+
+    // The arrival is valid evidence, but would replace the support and
+    // change the journal already committed externally.
+    let s = passage.snapshot_for(f, ready, "GPU-37")?
+    s.readings.push(observation("sealed-queue", "yes"))
+    assert passage.stage(f.runs[0], s)? != offered
+    let late = archive.clone()
+    late.revision = ack.revision
+    late.entries[0].subject = "sealed-queue"
+    late.entries[0].evidence = "late-queue"
+    assert (try passage.advance(f, ready, late)).is_err()
+
+    let right = proposed.clone()
+    right.entries = right.entries.slice(1, 2)
+    fill(mut right.entries[0], "no", "right-absent")
+    let next = passage.advance(f, ready, right)?
+    assert passage.offer(f, next, "GPU-37")? == offered
+    assert (try passage.advance(f, next, ack)).is_err()
+    let rebased = passage.rebase_installations(f, next, ack)?
+    assert rebased.entries == ack.entries && rebased.revision == ack.revision + 1
+    let committed = passage.advance(f, next, rebased)?
+    assert passage.dashboard(f, committed)?.installed == 1
+    assert (try passage.rebase_installations(f, committed, ack)).is_err()
+    assert (try passage.rebase_installations(f, next, right)).is_err()
+    ack.entries[0].subject = "wrong-journal"
+    assert (try passage.rebase_installations(f, next, ack)).is_err()
+
+    // Joint evidence in a single revision is still accepted and minimized.
+    archive.entries.push(late.entries[0].clone())
+    let joint = passage.advance(f, start, archive)?
+    let minimal = passage.offer(f, joint, "GPU-37")?
+    assert minimal.records[1].command.probe == "sealed-queue"
+    assert passage.dashboard(f, joint)?.cost_spent == 10
+}

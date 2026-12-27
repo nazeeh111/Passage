@@ -2,6 +2,8 @@
 
 Results are deterministic executions of [the Blood simulator](../passage/simulator.blood). The local queue rehearsal adds a separate process and storage check. No production GPU jobs, orchestration clusters or deployment services were used.
 
+This experiment measures the original, single binary migration program and execution controls. Failed probes stop this worker. [The separate contingency experiment](outages.md) evaluates additional pre-install strategies and records evidence costs only. Do not combine its handoff counts with these completion counts.
+
 ## Compare identical obligations first
 
 [Rename only](../cases/rename.json) keeps the old DAG, predicates and policies. The GPU step changes its display name. Both hidden outcomes run under eight schedules, giving 16 observations per strategy. With a 100-tick horizon, each of the four safe strategies has zero duplicates, 14 successful runs and two outage holds. The last observed release takes three ticks with Passage, manual lookup or the optimal fixed set, and 29 with pinning. Successful transfer means the old worker is no longer needed even when the target still has work left. There is no advantage over a well-written manual plan in this single-query case.

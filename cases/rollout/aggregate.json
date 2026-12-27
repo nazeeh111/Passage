@@ -1,0 +1,18 @@
+{
+  "run": "dual-lease",
+  "epoch": 3,
+  "request": "95671ba4f208ba0eda62d01ee5e503dff15cd4071b59ae10b2170f8b85009e66",
+  "seal": "frozen-3",
+  "readings": [
+    {
+      "probe": "A-status",
+      "result": "unknown",
+      "evidence": "outage"
+    },
+    {
+      "probe": "both",
+      "result": "yes",
+      "evidence": "provider-1"
+    }
+  ]
+}

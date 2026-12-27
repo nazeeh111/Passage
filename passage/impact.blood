@@ -1,0 +1,171 @@
+namespace passage
+
+/// A reviewable version diff in logical-key space. Gate removals leave the
+/// old requirement in force, including when the new step has another name.
+@derive(Eq, std.Json)
+pub struct Change {
+    pub key: str
+    pub from_name: str
+    pub to_name: str
+    pub change: str
+    pub at_cut: str
+    pub added_gates: Vec<str>
+    pub kept_old_gates: Vec<str>
+    pub added_after: Vec<str>
+    pub kept_old_after: Vec<str>
+}
+
+@derive(Eq, std.Json)
+pub struct Fragility {
+    pub loss_possible: bool
+    pub minimum_outages: u64
+    pub probes: Vec<str>
+    pub worlds: Vec<u64>
+}
+
+@derive(Eq, std.Json)
+pub struct Impact {
+    pub run: str
+    pub request: str
+    pub old: str
+    pub next: str
+    pub price_scope: str
+    pub changes: Vec<Change>
+    pub confirmed: Vec<str>
+    pub unresolved: Vec<str>
+    pub retained: Vec<str>
+    pub worlds: u64
+    pub transferable: u64
+    pub worst_cost: u64
+    pub price_if_fixed: u64
+    pub fragility: Fragility
+}
+
+priv fn names_for(c: Cut, mask: u64) -> Vec<str> {
+    let names: Vec<str> = []
+    for q in 0..c.sensors.len() {
+        if (mask & bit(q)) != 0 { names.push(c.source.probes[q].name.clone()) }
+    }
+    names
+}
+
+/// Smallest simultaneous loss of instruments that prevents any previously
+/// transferable world from transferring, conditional on a truthful remaining
+/// menu. A witness names two worlds that then share every available answer.
+priv fn fragility(c: Cut, p: Partition) -> Fragility {
+    let result = Fragility { loss_possible: false, minimum_outages: 0, probes: [], worlds: [] }
+    for i in 0..c.worlds.len() {
+        if p.rejected[i] != 0 { continue }
+        for j in 0..c.worlds.len() {
+            if (p.conflicts_with[i] & bit(j)) == 0 { continue }
+            let changed = p.signatures[i] ^ p.signatures[j]
+            if !result.loss_possible || count(changed) < result.minimum_outages {
+                result.loss_possible = true
+                result.minimum_outages = count(changed)
+                result.probes = names_for(c, changed)
+                result.worlds = [c.worlds[i], c.worlds[j]]
+            }
+        }
+    }
+    result
+}
+
+priv fn step_for(w: Workflow, key: str) -> Step {
+    for s in w.steps {
+        if s.key == key { return s.clone() }
+    }
+    Step { key: key.clone(), name: "", body: "" }
+}
+
+priv fn only(left: Vec<str>, right: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    for name in left {
+        if !right.contains(name) { result.push(name.clone()) }
+    }
+    result
+}
+
+priv fn changes(c: Cut) -> Vec<Change> {
+    let result: Vec<Change> = []
+    for i in 0..c.source.contracts.len() {
+        let key = c.source.contracts[i].key
+        let old = step_for(c.source.old, key)
+        let next = step_for(c.source.next, key)
+        let added_gates = only(next.gates, old.gates)
+        let kept_old_gates = only(old.gates, next.gates)
+        let added_after = only(next.after, old.after)
+        let kept_old_after = only(old.after, next.after)
+        let altered = !added_gates.is_empty() || !kept_old_gates.is_empty() || !added_after.is_empty() || !kept_old_after.is_empty()
+        let change = if old.name.is_empty() { "added" }
+            else if next.name.is_empty() { "carry" }
+            else if altered { "changed" }
+            else if old.name != next.name { "renamed" }
+            else { continue }
+        let status = if (c.done & bit(i)) != 0 { "confirmed" }
+            else if (c.uncertain & bit(i)) != 0 { "unresolved" }
+            else { "pending" }
+        result.push(Change {
+            key: key.clone(), from_name: old.name.clone(), to_name: next.name.clone()
+            change, at_cut: status, added_gates, kept_old_gates, added_after, kept_old_after
+        })
+    }
+    result
+}
+
+/// For a wide cut, embed the closest local outage in a transferable
+/// context for every other component. Removing probes cannot introduce
+/// cross-component coupling, so the minimum is attained inside one group.
+priv fn component_impact(c: Cut, mut result: Impact) fails { Invalid } {
+    let reference = c.done
+    let witness_keys: u64 = 0
+    for group in factors(c)? {
+        let local = project_cut(c, group)
+        let p = partition(local)
+        let plan = synthesize(local)?
+        result.transferable *= p.migratable
+        result.worst_cost += plan.worst_cost
+        result.price_if_fixed += plan.fixed_cost
+        for i in 0..local.worlds.len() {
+            if p.rejected[i] == 0 {
+                reference |= group.keys & local.worlds[i]
+                break
+            }
+        }
+        let candidate = fragility(local, p)
+        if candidate.loss_possible && (!result.fragility.loss_possible || candidate.minimum_outages < result.fragility.minimum_outages) {
+            result.fragility = candidate
+            witness_keys = group.keys
+        }
+    }
+    if result.transferable == 0 {
+        result.fragility = Fragility { loss_possible: false, minimum_outages: 0, probes: [], worlds: [] }
+        result.worst_cost = 0
+        result.price_if_fixed = 0
+    } else if witness_keys != 0 {
+        for i in 0..result.fragility.worlds.len() {
+            let selected = result.fragility.worlds[i] & witness_keys
+            result.fragility.worlds[i] = selected | (reference & (c.all ^ witness_keys))
+        }
+    }
+}
+
+pub fn impact(r: Request) -> Impact fails { Invalid } {
+    let c = planning_cut(r)?
+    let result = Impact {
+        run: r.run.clone(), request: request_id(r), old: r.old.version.clone(), next: r.next.version.clone()
+        price_scope: if c.enumerated() { "exact" } else { "component-sum-upper-bound" }
+        changes: changes(c), confirmed: receipt_names(c, c.done), unresolved: receipt_names(c, c.uncertain)
+        retained: receipt_names(c, c.retained()), worlds: bit(count(c.uncertain)), transferable: 1
+        worst_cost: 0, price_if_fixed: 0
+        fragility: Fragility { loss_possible: false, minimum_outages: 0, probes: [], worlds: [] }
+    }
+    if c.enumerated() {
+        let p = partition(c)
+        let plan = synthesize(c)?
+        result.transferable = p.migratable
+        result.worst_cost = plan.worst_cost
+        result.price_if_fixed = plan.fixed_cost
+        result.fragility = fragility(c, p)
+    } else { component_impact(c, mut result)? }
+    result
+}

@@ -1,0 +1,98 @@
+namespace checks
+
+priv fn temporal_base() -> passage.Request {
+    let r = examples.gpu()
+    r.history.clear()
+    r.run = "22f6b2b3-2407-4901-8c66-4cade7124b07"
+    r
+}
+
+test "Temporal import distinguishes activity completion, timeout and an approved signal" {
+    provide { std.sys.SystemFs } {
+        let text = std.sys.Fs.read_text("cases/temporal/history.json")?
+        let scan = passage.temporal_scan(text)?
+        assert scan.events == 14
+        assert scan.activities.len() == 2
+        assert scan.activities[0].attempt == 2
+        assert scan.activities[1].outcome == "timed-out"
+        assert !passage.json(scan).contains("InRyYWlu")
+        let base = temporal_base()
+        assert base == passage.decode<passage.Request>(std.sys.Fs.read_text("cases/temporal/base.json")?)?
+        let mapping = passage.decode<passage.TemporalMap>(std.sys.Fs.read_text("cases/temporal/bindings.json")?)?
+        assert (try passage.temporal_import(base, passage.temporal_draft(scan), text)).is_err()
+        let request = passage.temporal_import(base, mapping, text)?
+        assert request.history.len() == 5
+        assert request.history[1].value == "temporal-event-7"
+        assert request.history[2].kind == "grant"
+        let cut = passage.prepare(request)?
+        assert cut.completed() == 1
+        assert cut.unknown() == 2
+        assert passage.compile(request)?.program().migratable == 2
+        assert (try passage.temporal_import(base, mapping, text.replace("InRyYWlu", "InRmYWlu"))).is_err()
+        mapping.activities[0].completion = "inspect"
+        assert (try passage.temporal_import(base, mapping, text)).is_err()
+    }
+}
+
+test "Temporal parser rejects gaps, duplicate fields, dangling refs, pagination and trailing documents" {
+    provide { std.sys.SystemFs } {
+        let text = std.sys.Fs.read_text("cases/temporal/history.json")?
+        let bad: Vec<str> = [
+            text.replace("\"eventId\": \"6\"", "\"eventId\": \"8\"")
+            text.replace("\"attempt\":2", "\"attempt\":2,\"attempt\":1")
+            text.replace("\"startedEventId\":\"6\"", "\"startedEventId\":\"3\"")
+            text.replace("\"events\":", "\"nextPageToken\":\"abc\",\"events\":")
+            "$text{}"
+        ]
+        for example in bad { assert (try passage.temporal_scan(example)).is_err() }
+    }
+}
+
+test "Temporal retries, closure, resets or unmodeled work cannot authorize a single shot" {
+    provide { std.sys.SystemFs } {
+        let full = std.sys.Fs.read_text("cases/temporal/history.json")?
+        let mapping = passage.decode<passage.TemporalMap>(std.sys.Fs.read_text("cases/temporal/bindings.json")?)?
+        let bad: Vec<str> = [
+            full.replace("\"maximumAttempts\": 1", "\"maximumAttempts\": 0")
+            full.replace("EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT", "WorkflowExecutionCompleted")
+            full.replace("EVENT_TYPE_ACTIVITY_TASK_TIMED_OUT", "StartChildWorkflowExecutionInitiated")
+            full.replace("\"attempt\": 1", "\"continuedExecutionRunId\": \"previous\"")
+        ]
+        for text in bad {
+            assert text != full
+            mapping.sha256 = passage.fingerprint(text)
+            assert (try passage.temporal_import(temporal_base(), mapping, text)).is_err()
+        }
+    }
+}
+
+test "a scheduled task with no start remains unresolved" {
+    provide { std.sys.SystemFs } {
+        let full = std.sys.Fs.read_text("cases/temporal/history.json")?
+        let end = full.find(",\n    {\"eventId\": \"13\"")?
+        let text = "${full[0..end]}]}"
+        let m = passage.decode<passage.TemporalMap>(std.sys.Fs.read_text("cases/temporal/bindings.json")?)?
+        m.sha256 = passage.fingerprint(text)
+        m.events = 12
+        let r = passage.temporal_import(temporal_base(), m, text)?
+        assert passage.prepare(r)?.unknown() == 2
+        assert r.history.len() == 4
+    }
+}
+
+test "an extra or misidentified activity cannot hide behind an ordinary task" {
+    provide { std.sys.SystemFs } {
+        let text = std.sys.Fs.read_text("cases/temporal/history.json")?
+        let invalid: Vec<str> = [
+            text.replace("EVENT_TYPE_ACTIVITY_TASK_SCHEDULED", "WorkflowTaskScheduled")
+            text.replace("\"eventId\": \"2\"", "\"activityTaskScheduledEventAttributes\":{}, \"eventId\": \"2\"")
+            text.replace("\"maximumAttempts\": 1", "\"maximumAttempts\": 1, \"maximum_attempts\": 0")
+            text.replace("\"attempt\": 1", "\"attempt\": 1, \"continued_execution_run_id\": \"other\"")
+            text.replace("\"workflowTaskScheduledEventAttributes\": {}", "\"workflowTaskScheduledEventAttributes\": null")
+        ]
+        for v in invalid {
+            assert v != text
+            assert (try passage.temporal_scan(v)).is_err()
+        }
+    }
+}

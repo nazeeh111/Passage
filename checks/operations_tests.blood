@@ -1,0 +1,63 @@
+namespace checks
+
+test "all shipped rollout receipts and worker streams are reproducible from the offline example" {
+    provide { std.sys.SystemFs } {
+        let base = std.sys.Fs.read_text("cases/rollout/template.json")?
+        let lines = std.sys.Fs.read_text("cases/rollout/runs.jsonl")?
+        assert passage.decode<passage.Request>(base)? == examples.template()
+        assert lines == examples.intake(4)?
+        let f = passage.ingest(examples.template(), lines, "close-19")?
+        let ledger = passage.begin_rollout(f)?
+        for i in 0..4 {
+            let batch = passage.decode<passage.Batch>(std.sys.Fs.read_text("cases/rollout/batch-$i.json")?)?
+            assert batch == examples.exercise(4, i)?
+            assert !passage.dashboard(f, ledger)?.may_retire
+            ledger = passage.advance(f, ledger, batch)?
+        }
+        let ready = passage.dashboard(f, ledger)?
+        assert ready.installed == 4 && ready.completed == 0 && ready.may_retire
+        assert ready.cost_spent == 3
+        for id in 37..41 {
+            let script = std.sys.Fs.read_text("cases/rollout/worker-$id.jsonl")?
+            assert script == examples.rehearsal_replies("GPU-$id")?
+        }
+    }
+}
+
+test "published adaptive policies and snapshots survive the external wire checker" {
+    provide { std.sys.SystemFs } {
+        let r = examples.adaptive()
+        let p = passage.decode<passage.Policy>(std.sys.Fs.read_text("results/adaptive.policy.json")?)?
+        assert p == passage.harden(r, 1)?
+        let refined = passage.decode<passage.Policy>(std.sys.Fs.read_text("results/adaptive.balanced.json")?)?
+        assert refined == passage.balance(r, p)?
+        let fresh = passage.snapshot(r)
+        assert passage.route(r, p, fresh)? == passage.decode<passage.Route>(std.sys.Fs.read_text("results/adaptive.route.json")?)?
+        let route = passage.route(r, refined, fresh)?
+        assert route == passage.decode<passage.Route>(std.sys.Fs.read_text("results/adaptive.balanced-route.json")?)?
+        let down = passage.decode<passage.Snapshot>(std.sys.Fs.read_text("cases/rollout/probe-down.json")?)?
+        assert passage.route(r, p, down)?.worst_remaining == 10
+        let aggregate = passage.decode<passage.Snapshot>(std.sys.Fs.read_text("cases/rollout/aggregate.json")?)?
+        assert passage.stage(r, aggregate)?.records.len() == 2
+    }
+}
+
+test "larger fixtures, a competing price frontier and the published path matrix match constructors" {
+    provide { std.sys.SystemFs } {
+        let shards = passage.decode<passage.Request>(std.sys.Fs.read_text("cases/rollout/shards.json")?)?
+        assert shards == examples.shards(31)?
+        let snap = passage.decode<passage.Snapshot>(std.sys.Fs.read_text("cases/rollout/shard-readings.json")?)?
+        assert snap == examples.shard_readings(31)?
+        assert passage.stage(shards, snap)?.records.len() == 32
+        let mirrors = passage.decode<passage.Request>(std.sys.Fs.read_text("cases/rollout/mirrors.json")?)?
+        assert mirrors == examples.mirrors()
+        let r = passage.decode<passage.Request>(std.sys.Fs.read_text("cases/rollout/priority.json")?)?
+        assert r == examples.inventory(489)?
+        let raw = passage.decode<passage.Drill>(std.sys.Fs.read_text("results/outages-priority.json")?)?
+        assert passage.outages(r)? == raw
+        let trade = passage.decode<passage.Request>(std.sys.Fs.read_text("cases/rollout/capacity.json")?)?
+        assert trade == examples.inventory(1368)?
+        let curve = passage.decode<passage.Tradeoffs>(std.sys.Fs.read_text("results/price-frontier.json")?)?
+        assert passage.tradeoffs(trade, 1)? == curve
+    }
+}

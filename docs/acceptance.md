@@ -8,7 +8,40 @@ Review the algorithm’s stated safety, maximal coverage and cost claims within 
 
 Reproducibility requires typed examples, durable replay fixtures, a standalone native CLI, a capability-limited reusable library, runnable tests, inspectable counterexamples, explicit provider assumptions and an open-source license.
 
-## Validation record
+## Operational checks for 0.2
+
+The deployment interface uses a closed roster and an event ledger. Its behavior is tested independently of the finite graph experiment below.
+
+| Adversarial input | Expected outcome and evidence |
+| --- | --- |
+| Two status sources confirm the same key at different prices | An offer already eligible for installation stays frozen. A late cheaper observation is refused. An unrelated commit permits rebasing the exact original acknowledgement. See [rollout tests](../examples/rollout_tests.blood) |
+| A blind send and a second active worker | Manual findings advance only the held run, require a new seal and preserve the other journal. A missing admission barrier still blocks retirement. See [findings tests](../examples/findings_tests.blood) |
+| Committed intent, lost reply or no input | Recovery inspects the exact attempt before any retry. A stale response, changed key, opaque inspection and approval denial cannot grant a resolution. See [protocol tests](../examples/worker_tests.blood) |
+| A nearly exhausted record slice or full file | An intentional pause happens before prepare. The writer reserves capacity for recovery, inspection and a late receipt. See [CLI tests](../cmd/worker_tests.blood) |
+| Thirty-one unresolved sends plus one join | The checker validates a guarded global transfer, preserves sixteen acceptances and dispatches only fifteen training jobs. A forced threshold cannot couple seven independent jobs. See [shard tests](../examples/shards_tests.blood) |
+| Two replicas for each of six jobs, up to two failures | The symmetry reduction verifies a price of 8 in 17,496 states. Losing both replicas of the same key can still force reconciliation. See [price tests](../examples/policy_tests.blood) |
+| Every subset of a four-question menu | [Direct enumeration](../examples/balance_tests.blood) agrees with the constrained aggregate optimizer. Deleted proof rows, inflated prices and changed requests fail verification |
+| Missing starts, mixed Activity types, pagination, duplicate fields, resets or altered payloads | [Temporal tests](../checks/temporal_tests.blood) check the supported subset. [Compatibility notes](temporal.md#compatibility-evidence) record separate SDK examples |
+
+To reproduce the larger admission test, build both binaries as described in the [README](../README.md). This uses invented provider receipts and never calls a real service.
+
+```sh
+D=$(mktemp -d)
+out/examples intake 1000 > "$D/runs.jsonl"
+out/passage roster cases/rollout/template.json "$D/runs.jsonl" close-19 > "$D/roster.json"
+out/passage rollout init "$D/roster.json" "$D/state.json" > "$D/initial.txt"
+for i in 0 1 2 3
+do
+    out/examples exercise 1000 "$i" > "$D/batch-$i.json" || break
+    out/passage rollout preview "$D/roster.json" "$D/state.json" "$D/batch-$i.json" > "$D/preview-$i.txt" || break
+    out/passage rollout apply "$D/roster.json" "$D/state.json" "$D/batch-$i.json" > "$D/step-$i.txt" || break
+done
+out/passage rollout gate "$D/roster.json" "$D/state.json" > "$D/final.json"
+```
+
+The rehearsal reaches 0, 500, 750 and 1,000 installed runs in that order. The gate opens only at the final step. There are 750 recorded query attempts, including 250 unavailable results that were later resolved. The target still has 1,000 unfinished workflows at this instant. This is an input size and state-preservation check. It does not measure production throughput.
+
+## Whole-tree validation record
 
 The Apple Silicon release was checked with Blood 0.0.24. The optimized CLI compiled, reloaded and checked all eleven example requests. Each coverage fraction counts the provider histories the program can safely transfer, assuming all declared probes answer. The two prices are the worst-case adaptive price and the optimal fixed price. Both are measured in declared observation units.
 

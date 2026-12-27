@@ -1,0 +1,125 @@
+namespace examples
+
+priv fn observation(probe: str, result: str) -> passage.Reading {
+    passage.Reading { probe: probe.clone(), result: result.clone(), evidence: "ledger-$probe" }
+}
+
+priv fn sealed(r: passage.Request) -> passage.Snapshot {
+    let s = passage.snapshot(r)
+    s.seal = "epoch-${r.epoch}"
+    s
+}
+
+test "provider outage replans without losing the original proof boundary" {
+    let r = adaptive()
+    let cut = sealed(r)
+    let baseline = passage.assess(r, cut)?
+    assert baseline.next_probe == "A-status"
+    cut.readings.push(observation("A-status", "unknown"))
+    let alternate = passage.assess(r, cut)?
+    assert alternate.transferable == 4
+    assert alternate.next_probe != "A-status"
+    assert alternate.worst_additional_cost == 10
+    assert (try passage.stage(r, cut)).is_err()
+    cut.readings.push(observation("both", "yes"))
+    let result = passage.assess(r, cut)?
+    assert result.action == "install"
+    assert result.support_cost == 1
+    let log = passage.stage(r, cut)?
+    assert log.records.len() == 2
+    assert log.records[1].command.probe == "both"
+    let s = passage.recover(r, log)?
+    assert s.command().action == "transfer"
+    let installed = passage.Reply { command: s.command(), result: "installed", evidence: "handoff" }
+    s.record(installed)?
+    assert s.state().completed() == 3
+    assert s.command().key == "C"
+}
+
+test "contradictory observations and cross-run statements never become staging journals" {
+    let r = adaptive()
+    let snap = sealed(r)
+    snap.readings.push(observation("both", "yes"))
+    snap.readings.push(observation("any", "no"))
+    assert (try passage.assess(r, snap)).is_err()
+    assert (try passage.stage(r, snap)).is_err()
+    snap.readings = [observation("any", "no")]
+    snap.seal = ""
+    assert (try passage.assess(r, snap)).is_err()
+    snap.seal = "new-seal"
+    r.next.steps[2].name = "different"
+    assert (try passage.assess(r, snap)).is_err()
+}
+
+test "a minimum receipt subset preserves all supplied information" {
+    let r = adaptive()
+    let snap = sealed(r)
+    snap.readings = [
+        observation("B-archive", "yes"), observation("any", "yes")
+        observation("A-status", "yes"), observation("both", "yes")
+    ]
+    let result = passage.assess(r, snap)?
+    assert result.cost_attempted == 12
+    assert result.support_cost == 1
+    assert result.support.len() == 1
+    assert result.support[0] == "both"
+    assert passage.stage(r, snap)?.records.len() == 2
+    let blind = sealed(gpu())
+    blind.readings.push(observation("sealed-queue", "unknown"))
+    let held = passage.assess(gpu(), blind)?
+    assert held.action == "review"
+    assert held.need_receipts[0] == "gpu"
+}
+
+test "diff and fragility expose a changed rule and every single-probe failure" {
+    let r = gpu()
+    let d = passage.impact(r)?
+    assert d.fragility.minimum_outages == 1
+    assert d.fragility.probes[0] == "sealed-queue"
+    assert d.changes[0].added_gates[0] == "budget-v2"
+    assert d.changes[0].kept_old_gates[0] == "owner-v1"
+    assert d.retained[0] == "release"
+    let alt = passage.impact(adaptive())?
+    assert alt.fragility.minimum_outages == 2
+    assert !passage.impact(sample("keyed")?)?.fragility.loss_possible
+}
+
+test "minimum evidence survives every subset of live or lost probes for all two-job worlds" {
+    let r = adaptive()
+    for actual in 0..4 {
+        for mask in 0..16 {
+            let snap = sealed(r)
+            let attempted: Vec<str> = []
+            let unit: u64 = 1
+            for i in 0..r.probes.len() {
+                if (mask & (unit << i)) != 0 {
+                    snap.readings.push(observation(r.probes[i].name, "unknown"))
+                }
+            }
+            let state = passage.assess(r, snap)?
+            while state.action == "ask" {
+                assert !attempted.contains(state.next_probe)
+                assert !state.unavailable.contains(state.next_probe)
+                attempted.push(state.next_probe.clone())
+                for probe in r.probes {
+                    if probe.name == state.next_probe {
+                        let answer = if observes(probe, actual) { "yes" } else { "no" }
+                        snap.readings.push(observation(probe.name, answer))
+                    }
+                }
+                state = passage.assess(r, snap)?
+            }
+            if state.action == "install" {
+                let log = passage.stage(r, snap)?
+                let s = passage.recover(r, log)?
+                let receipt = passage.Reply { command: s.command(), result: "installed", evidence: "lease" }
+                s.record(receipt)?
+                assert s.state().completed() == actual
+                assert log.records.len() == state.support.len() + 1
+            } else {
+                assert state.action == "review"
+                assert (try passage.stage(r, snap)).is_err()
+            }
+        }
+    }
+}

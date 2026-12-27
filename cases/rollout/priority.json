@@ -1,0 +1,203 @@
+{
+  "run": "training-3",
+  "epoch": 3,
+  "policy": "prospective",
+  "old": {
+    "version": "batch-v1",
+    "steps": [
+      {
+        "name": "start-0",
+        "key": "shard-0",
+        "body": "train-0",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-1",
+        "key": "shard-1",
+        "body": "train-1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "start-2",
+        "key": "shard-2",
+        "body": "train-2",
+        "after": [],
+        "gates": []
+      }
+    ]
+  },
+  "next": {
+    "version": "batch-v2",
+    "steps": [
+      {
+        "name": "submit-0",
+        "key": "shard-0",
+        "body": "train-0",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-1",
+        "key": "shard-1",
+        "body": "train-1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "submit-2",
+        "key": "shard-2",
+        "body": "train-2",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "aggregate",
+        "key": "join",
+        "body": "result",
+        "after": [
+          "shard-0",
+          "shard-1",
+          "shard-2"
+        ],
+        "gates": [
+          "publish-v2"
+        ]
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "key": "shard-0",
+      "provider": "compute",
+      "body": "train-0",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-1",
+      "provider": "compute",
+      "body": "train-1",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-2",
+      "provider": "compute",
+      "body": "train-2",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "join",
+      "provider": "artifacts",
+      "body": "result",
+      "mode": "keyed",
+      "recovery": "final"
+    }
+  ],
+  "history": [
+    {
+      "kind": "send",
+      "key": "shard-0",
+      "value": "train-0"
+    },
+    {
+      "kind": "send",
+      "key": "shard-1",
+      "value": "train-1"
+    },
+    {
+      "kind": "send",
+      "key": "shard-2",
+      "value": "train-2"
+    }
+  ],
+  "probes": [
+    {
+      "name": "status-0",
+      "keys": [
+        "shard-0"
+      ],
+      "threshold": 1,
+      "cost": 5
+    },
+    {
+      "name": "status-1",
+      "keys": [
+        "shard-1"
+      ],
+      "threshold": 1,
+      "cost": 3
+    },
+    {
+      "name": "status-2",
+      "keys": [
+        "shard-2"
+      ],
+      "threshold": 1,
+      "cost": 5
+    },
+    {
+      "name": "aggregate-0",
+      "keys": [
+        "shard-0",
+        "shard-2"
+      ],
+      "threshold": 1,
+      "cost": 2
+    },
+    {
+      "name": "aggregate-1",
+      "keys": [
+        "shard-1",
+        "shard-2"
+      ],
+      "threshold": 1,
+      "cost": 4
+    },
+    {
+      "name": "aggregate-2",
+      "keys": [
+        "shard-0",
+        "shard-1"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "aggregate-3",
+      "keys": [
+        "shard-0",
+        "shard-2"
+      ],
+      "threshold": 2,
+      "cost": 5
+    },
+    {
+      "name": "fallback-0",
+      "keys": [
+        "shard-0"
+      ],
+      "threshold": 1,
+      "cost": 7
+    },
+    {
+      "name": "fallback-1",
+      "keys": [
+        "shard-1"
+      ],
+      "threshold": 1,
+      "cost": 11
+    },
+    {
+      "name": "fallback-2",
+      "keys": [
+        "shard-2"
+      ],
+      "threshold": 1,
+      "cost": 8
+    }
+  ]
+}

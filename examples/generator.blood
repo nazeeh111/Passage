@@ -1,0 +1,103 @@
+namespace examples
+
+/// Reproducible intake load, one record per run, with four different cuts.
+/// The payload identity is bound independently for every occurrence.
+pub fn intake(size: u64) -> str fails { passage.Invalid } {
+    if size == 0 || size > 4096 { fail passage.Invalid { message: "expected 1..4096 runs" } }
+    let text = ""
+    let sample = gpu()
+    for i in 0..size {
+        let number = i + 37
+        let history = sample.history.clone()
+        let body = "train-a100-$number"
+        history[1].value = "dataset-receipt-$number"
+        history[3].value = body.clone()
+        if i % 4 == 2 { history = history.slice(0, 2) }
+        if i % 4 == 3 {
+            history[4] = passage.Event { kind: "ack", key: "gpu", value: "gpu-receipt-$number" }
+        }
+        let row = passage.RunInput {
+            run: "GPU-$number", epoch: 19, history
+            payloads: [passage.Payload { key: "gpu", body }]
+        }
+        text.push(std.json.encode(row))
+        text.push("\n")
+    }
+    text
+}
+
+pub fn template() -> passage.Request {
+    let r = gpu()
+    r.history.clear()
+    r.run = "template"
+    r
+}
+
+/// Generate the next batch only for the bundled rehearsal, never for a
+/// caller-supplied ledger. The main CLI never fills in its own evidence.
+pub fn rehearsal_batch(index: u64) -> passage.Batch fails { passage.Invalid } {
+    exercise(4, index)?
+}
+
+pub fn exercise(size: u64, index: u64) -> passage.Batch fails { passage.Invalid } {
+    if index > 3 { fail passage.Invalid { message: "expected a batch from 0 through 3" } }
+    let fleet = passage.ingest(template(), intake(size)?, "close-19")?
+    let ledger = passage.begin_rollout(fleet)?
+    for revision in 0..=index {
+        let batch = passage.work(fleet, ledger)?
+        for entry in mut batch.entries {
+            let id = std.num.parse_u64(entry.run[4..entry.run.len()]) catch {
+                _ => fail passage.Invalid { message: "invalid simulated GPU number" }
+            }
+            let answer = if entry.action == "seal" { "sealed" }
+                else if entry.action == "install" { "installed" }
+                else if id % 4 == 1 { "yes" }
+                else if revision == 1 { "unknown" }
+                else { "no" }
+            entry.result = answer.clone()
+            entry.evidence = "demo-${entry.run}-$revision-$answer"
+        }
+        if revision == index { return batch }
+        ledger = passage.advance(fleet, ledger, batch)?
+    }
+    fail passage.Invalid { message: "unexpected batch number" }
+}
+
+/// Scripts only the built-in four-run rehearsal. Dispatch IDs are taken
+/// from its journal. No external history or answers can be supplied.
+pub fn rehearsal_replies(run: str) -> str fails { passage.Invalid } {
+    let fleet = passage.ingest(template(), intake(4)?, "close-19")?
+    let ledger = passage.begin_rollout(fleet)?
+    for revision in 0..4 { ledger = passage.advance(fleet, ledger, rehearsal_batch(revision)?)? }
+    let j = passage.handoff(fleet, ledger, run)?
+    let s = passage.recover(j.program.source, j)?
+    let lines = ""
+    while !s.state().terminal() {
+        if s.state().stage() is .Prepare {
+            s.intent()?
+            continue
+        }
+        let d = s.dispatch()?
+        let value = if d.command.action == "approve" { "grant" }
+            else if d.command.action == "submit" && d.command.key == "gpu" { "lost" }
+            else if d.command.action == "inspect" { "found" }
+            else { "accepted" }
+        let reply = passage.Receipt { id: d.id.clone(), result: value, evidence: "demo-$run-${s.revision()}" }
+        s.receive(reply)?
+        lines.push(std.json.encode(reply))
+        lines.push("\n")
+    }
+    if !(s.state().stage() is .Complete) { fail passage.Invalid { message: "rehearsal did not complete" } }
+    lines
+}
+
+pub fn shard_readings(n: u64) -> passage.Snapshot fails { passage.Invalid } {
+    let r = shards(n)?
+    let s = passage.snapshot(r)
+    s.seal = "rehearsal-seal"
+    for i in 0..n {
+        let result = if i % 2 == 0 { "yes" } else { "no" }
+        s.readings.push(passage.Reading { probe: "status-$i", result, evidence: "demo-shard-$i" })
+    }
+    s
+}

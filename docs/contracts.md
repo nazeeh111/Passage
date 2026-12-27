@@ -62,7 +62,21 @@ Package {
 }
 ```
 
-Use a pinned copy of the library source. Blood can also consume a tagged Git repository with `path: "passage"`. The workspace’s other members are for the CLI, examples and tests. The official `verify` dependency is test-only.
+Use a pinned copy of the library source. Blood can also consume a tagged Git repository with `path: "passage"`. The workspace’s other members are for the CLI, examples and tests. The official `verify` dependency is test-only. A consumer can also put the following entry in its `deps` array and use `blood pkg lock` to record the resolved commit and package hash.
+
+```blood
+Dep {
+    name: "passage"
+    source: .Git {
+        url: "https://github.com/nazeeh111/Passage.git"
+        tag: "v0.2.0"
+        path: "passage"
+    }
+    caps: []
+}
+```
+
+Keep the resolved lockfile under version control. Use `blood pkg fetch` to retrieve it and `blood --frozen check` to check a locked consumer.
 
 ```blood
 namespace consumer
@@ -79,7 +93,7 @@ pub fn validate(trusted: passage.Request, wire: str) -> passage.Bridge fails { p
 }
 ```
 
-A program embeds a copy of its source to make offline inspection easy. Compare it with a separately trusted request. Accepting a program’s own input as authority defeats drift detection. Contract-order bits identify effects from least significant upward. In the GPU case 1 means stage and 3 means stage plus GPU. A transfer’s `order` contains zero-based contract indexes. The `ensure` mask identifies mixed keyed acceptances. A reconciliation’s reason bits are 1 for insufficient evidence, 2 for historical policy, and 4 for cyclic residual obligations.
+A program embeds a copy of its source to make offline inspection easy. Compare it with a separately trusted request. Accepting a program’s own input as authority defeats drift detection. Contract-order bits identify effects from least significant upward. In the GPU case 1 means stage and 3 means stage plus GPU. A transfer’s `order` contains zero-based contract indexes. The `ensure` mask identifies mixed keyed acceptances. A reconciliation’s reason bits are 1 for insufficient evidence, 2 for historical policy, 4 for cyclic residual obligations and 8 for deviation from a guarded path. Preserve 64-bit unsigned integers through every JSON transport. A double-precision JavaScript number can lose bits from a belief mask.
 
 ## Compiling a one-use module
 
@@ -99,3 +113,19 @@ Validate the cost certificate at build time when price matters. Treat a module a
 6. Run under an immutable approval snapshot. If revocation can race dispatch, the provider must check the policy fence on every acceptance. Otherwise stop on revocation and commission a new cut.
 
 No credential handling, cloud calls, authorization service, cryptographic evidence verification or external worker shutdown is bundled. Deployment correctness depends on implementing these obligations in the host.
+
+## Choose a library entry point
+
+| Task | Blood API |
+| --- | --- |
+| Compile and validate a complete adaptive program | `compile`, `load`, `prove_price`, `check_price` |
+| Characterize changes and missing evidence | `impact`, `advise`, `fanout` |
+| Translate a Temporal History object | `temporal_scan`, `temporal_draft`, `temporal_import` |
+| Price permanent probe outages and check a policy | `harden`, `balance`, `budget`, `tradeoffs`, `route` |
+| Process observed evidence | `snapshot`, `assess`, `stage`, `observations` |
+| Run and recover | `start`, `recover`, `progress`, `Session.intent`, `Session.dispatch`, `Session.receive`, `resolve` |
+| Manage a cohort | `ingest`, `begin_rollout`, `work`, `advance`, `offer`, `rebase_installations`, `dashboard`, `handoff`, `checkpoint`, `drain` |
+
+Use `Cut.enumerated()` to distinguish an exhaustive small cut from a factored guard. A guarded session intentionally exposes an empty world vector and `advise` reports `available=false`. Use `assess` for guidance and keep the entire journal for recovery. `emit` only generates a deployable module for a whole tree.
+
+Program format `passage/1` retains the original small-program layout. The new `passage-guarded/1`, `passage-rollout/1`, `passage-contingency/1` and `passage-stdio/1` formats have separate roles. A priced contingency table and a dashboard are advisory. Neither is executable transfer authority. Persist the trusted request independently of the journal and pin the release that produced your deployment. A new compiler that changes tie-breaking, canonical encoding or stage construction can change the installation digest. Verify compatibility against stored evidence before upgrading a driver.

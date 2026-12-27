@@ -1,0 +1,6928 @@
+{
+  "run": "training-3",
+  "request": "94ab5cff08f80b1e16468cddfbafbc6cb98fb5f10f93336f32cad61ac2e12762",
+  "worlds": 8,
+  "scenarios": 11,
+  "compiled": {
+    "transfers": 64,
+    "holds": 24,
+    "cost_sum": 838,
+    "worst_cost": 13
+  },
+  "reactive": {
+    "transfers": 88,
+    "holds": 0,
+    "cost_sum": 1022,
+    "worst_cost": 24
+  },
+  "hardened": {
+    "transfers": 88,
+    "holds": 0,
+    "cost_sum": 1118,
+    "worst_cost": 19
+  },
+  "balanced": {
+    "transfers": 88,
+    "holds": 0,
+    "cost_sum": 944,
+    "worst_cost": 19
+  },
+  "rows": [
+    {
+      "world": 0,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "status-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 5,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 16,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 11,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 17,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 17,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 16,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 16,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 17,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 17,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 16,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 11,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 24,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "fallback-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 19,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          },
+          {
+            "probe": "fallback-1",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 19,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          },
+          {
+            "probe": "fallback-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 16,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 16,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "status-1",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 24,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "fallback-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 19,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          },
+          {
+            "probe": "fallback-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 19,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          },
+          {
+            "probe": "fallback-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": false,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "status-2",
+      "compiled": {
+        "transferable": false,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 18,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-3",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 7,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 7,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 7,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": false,
+        "cost": 7,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 15,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "aggregate-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": false,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 17,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": false,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 17,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "aggregate-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 11,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 11,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 11,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": false,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 11,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "unknown"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "aggregate-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "aggregate-3",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "fallback-0",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "fallback-1",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 0,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 1,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 9,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 2,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 3,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "no"
+          }
+        ]
+      }
+    },
+    {
+      "world": 4,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 6,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 5,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 12,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-1",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 6,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 8,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          },
+          {
+            "probe": "aggregate-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 10,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "no"
+          },
+          {
+            "probe": "aggregate-0",
+            "result": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "world": 7,
+      "unavailable": "fallback-2",
+      "compiled": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "reactive": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "hardened": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      },
+      "balanced": {
+        "transferable": true,
+        "cost": 13,
+        "path": [
+          {
+            "probe": "status-1",
+            "result": "yes"
+          },
+          {
+            "probe": "status-0",
+            "result": "yes"
+          },
+          {
+            "probe": "status-2",
+            "result": "yes"
+          }
+        ]
+      }
+    }
+  ]
+}

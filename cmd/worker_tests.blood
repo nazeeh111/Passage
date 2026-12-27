@@ -1,0 +1,120 @@
+namespace passage_cli
+
+test "the worker emits a durable intent before EOF and inspects on restart" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.new()?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let f = dir.join("fleet")?
+        let file = dir.join("state")?
+        let fleet = passage.decode<passage.Fleet>(run(["roster", "cases/rollout/template.json", "cases/rollout/runs.jsonl", "close-19"])?)?
+        save(f, fleet)?
+        let _ = run(["rollout", "init", f.clone(), file.clone()])?
+        for i in 0..4 {
+            let _ = run(["rollout", "apply", f.clone(), file.clone(), "cases/rollout/batch-$i.json"])?
+        }
+        let args: Vec<str> = ["rollout", "worker", f.clone(), file.clone(), "GPU-37"]
+        let second: Vec<str> = ["rollout", "worker", f.clone(), file.clone(), "GPU-38"]
+        let r = fleet.runs[0]
+        let fixture = std.sys.Fs.read_text("cases/rollout/worker-38.jsonl")?
+        provide { std.sys.Stdio.Capture } {
+            assert worker(args)? == 4
+            let first = std.sys.Stdio.Capture.stdout_text()?
+            assert first.contains("\"action\":\"submit\"")
+            assert first.contains("\"status\":\"paused\"")
+            let prior = passage.handoff(fleet, fleet_file<passage.Rollout>(file)?, r.run)?
+            assert passage.progress(r, prior)?.recovery_required
+            std.sys.Stdio.Capture.clear_stdout()
+            assert worker(args)? == 4
+            let recovered = std.sys.Stdio.Capture.stdout_text()?
+            assert recovered.contains("\"action\":\"inspect\"") && !recovered.contains("\"action\":\"submit\"")
+            std.sys.Stdio.Capture.clear_stdout()
+            std.sys.Stdio.Capture.feed_text(fixture)
+            assert worker(second)? == 0
+            let complete = std.sys.Stdio.Capture.stdout_text()?
+            assert complete.contains("\"status\":\"complete\"")
+            assert complete.contains("\"rule\":\"budget-v2\"") && complete.contains("\"action\":\"inspect\"")
+            assert std.sys.Stdio.Capture.stdin_left() == 0
+        }
+        let d = passage.dashboard(fleet, fleet_file<passage.Rollout>(file)?)?
+        assert d.completed == 1 && d.may_retire
+    }
+}
+
+priv fn ready_for_grant(r: passage.Request) -> passage.Session fails { passage.Invalid } {
+    let snap = passage.snapshot(r)
+    snap.seal = "old-fence"
+    snap.readings.push(passage.Reading { probe: "sealed-queue", result: "no", evidence: "empty-queue" })
+    let s = passage.recover(r, passage.stage(r, snap)?)?
+    let handoff = passage.Reply { command: s.command(), result: "installed", evidence: "target" }
+    s.record(handoff)?
+    s
+}
+
+test "a planned pause before a single shot persists no intent until there is room to issue it" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.new()?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = dir.join("job.json")?
+        let r = read<passage.Request>("cases/opaque.json")?
+        let location = Location { path: path.clone(), run: r.run.clone(), fleet: .None }
+        let s = ready_for_grant(r)?
+        let approval = s.dispatch()?
+        let grant = passage.Receipt { id: approval.id.clone(), result: "grant", evidence: "budget" }
+        save(path, s.journal())?
+        provide { std.sys.Stdio.Capture } {
+            // Two records model the last two slots of the 1024-record slice.
+            std.sys.Stdio.Capture.feed_text("${std.json.encode(grant)}\n")
+            assert drive_limited(location, r, 2)? == 4
+            let output = std.sys.Stdio.Capture.stdout_text()?
+            assert output.contains("\"status\":\"paused\"") && !output.contains("\"submit\"")
+            let prior = read<passage.Journal>(path)?
+            let again = passage.recover(r, prior)?
+            assert again.state().stage() is .Prepare
+            assert again.revision() == s.revision() + 1
+            again.intent()?
+            let dispatched = again.dispatch()?
+            let reply = passage.Receipt { id: dispatched.id.clone(), result: "accepted", evidence: "job-38" }
+            std.sys.Stdio.Capture.clear_stdout()
+            std.sys.Stdio.Capture.feed_text("${std.json.encode(reply)}\n")
+            assert drive_limited(location, r, 2)? == 4
+            let restarted = std.sys.Stdio.Capture.stdout_text()?
+            assert restarted.contains("\"action\":\"submit\"") && !restarted.contains("\"inspect\"")
+            let after = read<passage.Journal>(path)?
+            assert after.records.len() == prior.records.len() + 2
+            assert passage.recover(r, after)?.command().key == "collect"
+        }
+    }
+}
+
+test "intent reserves space through restart, unknown inspection and late receipt across a full fleet" {
+    provide { std.sys.SystemFs } {
+        let r = read<passage.Request>("cases/gpu.json")?
+        let s = ready_for_grant(r)?
+        let d = s.dispatch()?
+        let grant = passage.Receipt { id: d.id.clone(), result: "grant", evidence: "money" }
+        s.receive(grant)?
+        s.intent()?
+        let j = s.journal()
+        let bytes = std.json.encode(j).len()
+        assert (try encode_journal(j, bytes)).is_err()
+        let cap = bytes + 3 * APPEND_BYTES
+        assert (try encode_journal(j, cap - 1)).is_err()
+        let _ = encode_journal(j, cap)?
+        let two = passage.Rollout { format: "size-test", roster: "test", batches: [], installations: [j.clone(), j.clone()] }
+        let total = std.json.encode(two).len()
+        assert (try encode_rollout(two, total + 6 * APPEND_BYTES - 1)).is_err()
+        let _ = encode_rollout(two, total + 6 * APPEND_BYTES)?
+        let resumed = passage.recover(r, j)?
+        assert recovery_space(resumed.journal()) == 2 * APPEND_BYTES
+        let _ = encode_journal(resumed.journal(), cap)?
+        let inspect = resumed.dispatch()?
+        resumed.receive(passage.Receipt { id: inspect.id.clone(), result: "unknown", evidence: "try-later" })?
+        assert recovery_space(resumed.journal()) == APPEND_BYTES
+        let _ = encode_journal(resumed.journal(), cap)?
+        let .Some(review) = passage.progress(r, resumed.journal())?.review else { fail bad("missing resolution") }
+        let found = passage.Receipt { id: review.id.clone(), result: "found", evidence: "job-37" }
+        let closed = passage.resolve(r, resumed.journal(), found)?
+        assert recovery_space(closed) == 0
+        let _ = encode_journal(closed, cap)?
+    }
+}

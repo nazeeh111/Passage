@@ -1,0 +1,119 @@
+namespace examples
+
+test "final findings recut only the held run and keep unrelated installed progress and batch identity" {
+    let f = group()
+    f.runs[0].probes.clear()
+    f.barrier = ""
+    let original = f.runs[0]
+    let start = both_sealed(f)?
+    let reading = passage.work(f, start)?
+    assert reading.entries.len() == 1 && reading.entries[0].run == "GPU-38"
+    fill(mut reading.entries[0], "yes", "confirmed-right")
+    let answered = passage.advance(f, start, reading)?
+    let transfer = passage.work(f, answered)?
+    fill(mut transfer.entries[0], "installed", "right-owner")
+    let ongoing = passage.advance(f, answered, transfer)?
+    let previous = passage.handoff(f, ongoing, "GPU-38")?
+    let target = passage.recover(f.runs[1], previous)?
+    target.intent()?
+    let live = passage.checkpoint(f, ongoing, previous, target.journal())?
+    let findings = passage.findings(f, live, "GPU-37")?
+    assert findings.entries.len() == 1 && findings.entries[0].subject == "gpu"
+    fill(mut findings.entries[0], "found", "review-accepted")
+    let wrong = findings.clone()
+    wrong.entries[0].seal = "seal-right"
+    assert (try passage.advance(f, live, wrong)).is_err()
+    let revised = passage.advance(f, live, findings)?
+    assert passage.advance(f, revised, findings)? == revised
+    assert passage.handoff(f, revised, "GPU-38")? == target.journal()
+    assert f.runs[0] == original
+    let r = passage.rollout_request(f, revised, "GPU-37")?
+    assert r.epoch == original.epoch + 1 && r.history.len() == original.history.len() + 1
+    assert passage.prepare(r)?.completed() == 3
+    assert (try passage.offer(f, revised, "GPU-37")).is_err()
+    let seal = passage.work(f, revised)?
+    assert seal.entries.len() == 1 && seal.entries[0].action == "seal"
+    fill(mut seal.entries[0], "sealed", "seal-left")
+    assert (try passage.advance(f, revised, seal)).is_err()
+    fill(mut seal.entries[0], "sealed", "new-generation")
+    let ready = passage.advance(f, revised, seal)?
+    let offer = passage.offer(f, ready, "GPU-37")?
+    assert passage.recover(r, offer)?.command().action == "transfer"
+    let batch = passage.work(f, ready)?
+    assert batch.entries[0].subject == passage.fingerprint(std.json.encode(offer))
+    fill(mut batch.entries[0], "installed", "left-owner")
+    let both = passage.advance(f, ready, batch)?
+    assert (try passage.findings(f, both, "GPU-37")).is_err()
+    assert (try passage.offer(f, both, "GPU-37")).is_err()
+    assert !passage.dashboard(f, both)?.may_retire
+    let closing = passage.closure_form(f, both)?
+    fill(mut closing.entries[0], "closed", "last-old-admission")
+    let closed = passage.advance(f, both, closing)?
+    assert passage.dashboard(f, closed)?.may_retire
+    assert passage.advance(f, closed, closing)? == closed
+    assert (try passage.closure_form(f, closed)).is_err()
+    let trusted = passage.effective_roster(f, closed)?
+    assert passage.drain(trusted, closed.installations)?.may_retire
+    assert (try passage.drain(f, closed.installations)).is_err()
+    assert passage.handoff(f, closed, "GPU-38")? == target.journal()
+    assert passage.recover(r, passage.handoff(f, closed, "GPU-37")?)?.command().key == "collect"
+}
+
+test "review cannot forget evidence correlations while deriving the next generation" {
+    let r = sample("partial")?
+    let f = passage.Fleet { runs: [r.clone()], barrier: "closed" }
+    let state = passage.begin_rollout(f)?
+    let seal = passage.work(f, state)?
+    fill(mut seal.entries[0], "sealed", "frozen")
+    state = passage.advance(f, state, seal)?
+    let read = passage.work(f, state)?
+    fill(mut read.entries[0], "yes", "some-lease")
+    state = passage.advance(f, state, read)?
+    let evidence = passage.findings(f, state, r.run)?
+    assert evidence.entries.len() == 2
+    fill(mut evidence.entries[0], "absent", "decision-A")
+    fill(mut evidence.entries[1], "absent", "decision-B")
+    assert (try passage.advance(f, state, evidence)).is_err()
+    let incomplete = evidence.clone()
+    incomplete.entries = incomplete.entries.slice(0, 1)
+    assert (try passage.advance(f, state, incomplete)).is_err()
+    fill(mut evidence.entries[1], "found", "decision-B")
+    let fresh = passage.advance(f, state, evidence)?
+    let next = passage.rollout_request(f, fresh, r.run)?
+    assert passage.prepare(next)?.completed() == 2
+    assert passage.dashboard(f, fresh)?.cost_spent == 1
+}
+
+test "no new manual evidence for opaque sends, no bypass of strict historical policy" {
+    let f = group()
+    f.runs[0].probes.clear()
+    f.runs[0].contracts[1].recovery = "opaque"
+    let blocked = passage.begin_rollout(f)?
+    let first = passage.work(f, blocked)?
+    assert first.entries.len() == 1 && first.entries[0].run == "GPU-38"
+    assert (try passage.findings(f, blocked, "GPU-37")).is_err()
+    f.runs[0].contracts[1].recovery = "final"
+    f.runs[0].policy = "strict"
+    let both = both_sealed(f)?
+    let facts = passage.findings(f, both, "GPU-37")?
+    fill(mut facts.entries[0], "found", "unsafe-old-send")
+    assert (try passage.advance(f, both, facts)).is_err()
+    fill(mut facts.entries[0], "absent", "nothing-sent")
+    let revised = passage.advance(f, both, facts)?
+    assert passage.rollout_request(f, revised, "GPU-37")?.epoch == 20
+}
+
+test "a roster closure alone cannot move a run, consume an installation or certify changed membership" {
+    let f = group()
+    f.barrier = ""
+    let p = passage.begin_rollout(f)?
+    let close = passage.closure_form(f, p)?
+    fill(mut close.entries[0], "closed", "receipt")
+    let next = passage.advance(f, p, close)?
+    assert !passage.dashboard(f, next)?.may_retire
+    let extra = close.clone()
+    extra.entries.push(close.entries[0].clone())
+    assert (try passage.advance(f, p, extra)).is_err()
+    f.runs = f.runs.slice(0, 1)
+    assert (try passage.dashboard(f, next)).is_err()
+}

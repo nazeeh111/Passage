@@ -4,6 +4,7 @@ namespace passage
 /// This does not grant a capability or change an executable decision.
 @derive(Eq, std.Json)
 pub struct Advice {
+    pub available: bool = true
     pub unresolved_classes: u64
     pub lower_bound_bits: u64
     pub separated_worlds: Vec<u64>
@@ -57,6 +58,12 @@ priv fn separated(c: Cut, graph: Vec<u64>, group: u64) -> Vec<u64> {
 
 /// Minimize supplemental, authoritative status bits over unresolved effects.
 pub fn advise(c: Cut) -> Advice {
+    if !c.enumerated() {
+        return Advice {
+            available: false, unresolved_classes: 0, lower_bound_bits: 0, separated_worlds: []
+            minimum_receipts: 0, alternatives: [], indispensable: [], possible_with_full_evidence: 0
+        }
+    }
     let pairs: Vec<Witness> = []
     let rejected: Vec<u64> = []
     let signatures: Vec<u64> = []

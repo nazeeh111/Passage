@@ -24,7 +24,11 @@ pub fn explain(b: Bridge) -> str {
     let r = c.source
     let text = "PASSAGE / ${r.run}    ${r.old.version} -> ${r.next.version}    epoch ${r.epoch}\n"
     text.push("known [${c.describe(c.done)}]    unresolved [${c.describe(c.uncertain)}]    old-only [${c.describe(c.retained())}]\n")
-    text.push("coverage ${p.migratable}/${c.worlds.len()} worlds    worst evidence cost ${p.worst_cost}    fixed ${p.fixed_cost} [${evidence_names(c, p.fixed_set)}]\n")
+    if !c.enumerated() {
+        text.push("guarded transfer for ${p.migratable} matching histories    evidence cost ${p.worst_cost}\n")
+    } else {
+        text.push("coverage ${p.migratable}/${c.worlds.len()} worlds    worst evidence cost ${p.worst_cost}    fixed ${p.fixed_cost} [${evidence_names(c, p.fixed_set)}]\n")
+    }
     text.push("\nSEAL the old generation before reading evidence\n")
     for i in 0..p.code.len() {
         let ins = p.code[i]
@@ -67,6 +71,7 @@ pub fn histories(b: Bridge) -> str {
     let c = b.cut
     let text = "WORKER / ${c.source.run}\n"
     for e in c.source.history { text.push("  ${e.kind} ${e.key} ${e.value}\n") }
+    if !c.enumerated() { return "$text\nGuarded journal. See fanout for component sizes.\n" }
     text.push("\nPOSSIBLE PROVIDER HISTORIES\n")
     for w in c.worlds {
         text.push("  mask $w   accepted [${c.describe(w)}]")

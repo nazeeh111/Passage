@@ -4,14 +4,38 @@ priv fn usage() -> str {
     """
 Passage   /   temporary workflow migration programs
 
+  passage demo                            replay a GPU upgrade offline
+  passage demo html                       interactive offline walkthrough on stdout
+
+IMPORT
+  passage temporal scan HISTORY           inspect a Temporal JSON export
+  passage temporal draft HISTORY          scaffold explicit activity bindings
+  passage temporal import BASE MAP HISTORY  translate a mapped open run
+
+EVIDENCE
+  passage outages REQUEST                 replay each probe outage under four strategies
+  passage harden REQUEST OUTAGES          synthesize a certified failure-aware policy
+  passage frontier REQUEST OUTAGES        all nondominated worst and aggregate prices
+  passage balance REQUEST POLICY [CAP]    minimize total cost under a ceiling
+  passage route REQUEST POLICY [SNAPSHOT]  check the policy and price the next step
+  passage fanout REQUEST                  analyze independent groups of pending sends
+  passage diff REQUEST                    show gates, dependencies and outage exposure
+  passage snapshot REQUEST                empty, request-bound evidence form
+  passage assess REQUEST SNAPSHOT         replan after readings and outages
+  passage stage REQUEST SNAPSHOT          check the evidence and write a journal to stdout
+
+COMPILER
   passage histories REQUEST               enumerate hidden provider outcomes
   passage advise REQUEST                  minimize missing receipt requirements
   passage explain REQUEST                 disassemble the optimal decision tree
+  passage diagram REQUEST                 standalone SVG of the checked program
   passage report REQUEST                  self-contained HTML inspection report
   passage compile REQUEST                 print the portable JSON program
   passage emit REQUEST                    generate a checked Blood module
   passage prove REQUEST                   emit a worst-case cost certificate
   passage check REQUEST PROGRAM [PROOF]   validate safety and optional optimality
+
+SIMULATOR
   passage verify REQUEST                  explore all finite fault schedules
   passage simulate REQUEST MASK [FAULT…]  play the prefix then run to completion
   passage counterexample REQUEST MODE     print a shortest failing replay
@@ -19,9 +43,37 @@ Passage   /   temporary workflow migration programs
   passage compare TICKS REQUEST…          matched logical-time experiment
   passage csv TICKS REQUEST…              one row per run and control
   passage rows TICKS REQUEST…             machine-readable results and raw rows
+
+FLEET
+  passage roster BASE RUNS.jsonl [BARRIER]  expand run histories with a shared definition
   passage fleet ROSTER                    compile one program per run
   passage drain ROSTER [JOURNAL…]         check whether the old generation may retire
 
+  passage rollout plan ROSTER              preflight every run without writes
+  passage rollout init ROSTER STATE        create an exclusive rollout ledger
+  passage rollout status ROSTER STATE      summarize ownership and next actions
+  passage rollout work ROSTER STATE        generate an editable batch of receipts
+  passage rollout offer ROSTER STATE RUN   print the verified candidate before installation
+  passage rollout findings ROSTER STATE RUN  draft manual provider review for a hold
+  passage rollout closure ROSTER STATE     draft an admission barrier after a census
+  passage rollout effective ROSTER STATE   export reviewed generations for drain
+  passage rollout preview ROSTER STATE BATCH  validate changes without writes
+  passage rollout rebase ROSTER STATE BATCH  rebind confirmed installs after unrelated commits
+  passage rollout apply ROSTER STATE BATCH  durably record a batch exactly once
+  passage rollout json|report ROSTER STATE  inspect the dashboard as JSON or HTML
+  passage rollout gate ROSTER STATE        exit 3 until retirement is justified
+  passage rollout snapshot ROSTER STATE RUN  inspect a sealed run's evidence
+  passage rollout export ROSTER STATE RUN  extract an installed journal
+
+  passage rollout request ROSTER STATE RUN  print a trusted run definition
+  passage rollout worker ROSTER STATE RUN   drive one installed run over JSON Lines
+  passage rollout resolve ROSTER STATE RUN RECEIPT  record a late inspection
+
+WORKER
+  passage worker REQUEST JOURNAL          drive an installed journal over JSON Lines
+  passage status REQUEST JOURNAL          inspect without writing or reissuing
+  passage observations REQUEST JOURNAL    recover sealed readings before handoff
+  passage resolve REQUEST JOURNAL RECEIPT  confirm an uncertain final inspection
   passage open REQUEST PROGRAM JOURNAL    initialize an exclusive local journal
   passage record REQUEST JOURNAL REPLY    append a response, emit next command
   passage resume REQUEST JOURNAL          inspect a prepared attempt on restart
@@ -60,6 +112,13 @@ priv fn simulate(r: passage.Request, args: Vec<str>) -> str fails { passage.Inva
 }
 
 priv fn analysis(r: passage.Request, command: str) -> str fails { passage.Invalid } {
+    if command == "outages" { return passage.json(passage.outages(r)?) }
+    if command == "fanout" { return passage.json(passage.fanout(r)?) }
+    if command == "diff" { return passage.json(passage.impact(r)?) }
+    if command == "snapshot" {
+        let _ = passage.assess(r, passage.snapshot(r))?
+        return passage.json(passage.snapshot(r))
+    }
     if command == "advise" { return passage.json(passage.advise(passage.prepare(r)?)) }
     if command == "verify" {
         let x = passage.experiment(r, .Passage)?
@@ -70,6 +129,7 @@ priv fn analysis(r: passage.Request, command: str) -> str fails { passage.Invali
     let b = passage.compile(r)?
     if command == "explain" { return passage.explain(b) }
     if command == "report" { return report(b) }
+    if command == "diagram" { return diagram(b.program()) }
     if command == "histories" { return passage.histories(b) }
     if command == "emit" { return passage.emit(b) }
     if command == "compile" { return passage.json(b.program()) }
@@ -83,10 +143,33 @@ priv fn analysis(r: passage.Request, command: str) -> str fails { passage.Invali
 
 priv fn run(args: Vec<str>) -> str needs { std.sys.Fs } fails { passage.Invalid, std.sys.IoError } {
     if args.is_empty() || args[0] == "--help" || args[0] == "help" { return usage() }
-    if args[0] == "--version" { return "Passage 0.1.0 / ${passage.version()}" }
+    if args[0] == "--version" { return "Passage 0.2.0 / ${passage.version()}" }
+    if args[0] == "demo" { return demo(args)? }
     let n = args.len()
     let cmd = args[0]
     if n < 2 { fail bad(usage()) }
+    if cmd == "rollout" { return rollout(args)? }
+    if cmd == "roster" && (n == 3 || n == 4) {
+        let base = read<passage.Request>(args[1])?
+        let barrier = if n == 4 { args[3].clone() } else { "" }
+        let fleet = passage.ingest(base, read_text(args[2])?, barrier)?
+        let output = passage.json(fleet)
+        if output.len() >= ROLLOUT_BYTES { fail bad("expanded roster exceeds 64 MiB") }
+        return output
+    }
+    if cmd == "temporal" {
+        if n == 3 && args[1] == "scan" { return passage.json(passage.temporal_scan(read_text(args[2])?)?) }
+        if n == 3 && args[1] == "draft" {
+            let scan = passage.temporal_scan(read_text(args[2])?)?
+            return passage.json(passage.temporal_draft(scan))
+        }
+        if n == 5 && args[1] == "import" {
+            let base = read<passage.Request>(args[2])?
+            let mapping = read<passage.TemporalMap>(args[3])?
+            return passage.json(passage.temporal_import(base, mapping, read_text(args[4])?)?)
+        }
+        fail bad("use temporal scan HISTORY, temporal draft HISTORY or temporal import TEMPLATE MAP HISTORY")
+    }
     if cmd == "replay" && n == 2 { return passage.replay(read<passage.Replay>(args[1])?)? }
     if cmd == "fleet" && n == 2 { return passage.json(passage.compile_fleet(read<passage.Fleet>(args[1])?)?) }
     if cmd == "drain" {
@@ -105,12 +188,41 @@ priv fn run(args: Vec<str>) -> str needs { std.sys.Fs } fails { passage.Invalid,
         return passage.table(report)
     }
     let commands: Vec<str> = [
-        "histories", "advise", "explain", "report", "compile", "emit", "prove", "check", "verify",
+        "outages", "harden", "frontier", "balance", "route", "status", "resolve", "observations", "histories", "fanout", "diff", "snapshot", "assess", "stage", "advise", "explain", "report", "diagram", "compile", "emit", "prove", "check", "verify",
         "simulate", "counterexample", "open", "record", "resume", "reconcile"
     ]
     if !commands.contains(cmd) { fail bad(usage()) }
     let r = read<passage.Request>(args[1])?
+    if cmd == "harden" && n == 3 {
+        let policy = passage.harden(r, number(args[2])?)?
+        let _ = passage.route(r, policy, passage.snapshot(r))?
+        return passage.json(policy)
+    }
+    if cmd == "frontier" && n == 3 { return passage.json(passage.tradeoffs(r, number(args[2])?)?) }
+    if cmd == "balance" && (n == 3 || n == 4) {
+        let primary = fleet_file<passage.Policy>(args[2])?
+        let limit = if n == 4 { number(args[3])? } else { primary.price }
+        let policy = passage.budget(r, primary, limit)?
+        let _ = passage.route(r, policy, passage.snapshot(r))?
+        return passage.json(policy)
+    }
+    if cmd == "route" && (n == 3 || n == 4) {
+        let policy = fleet_file<passage.Policy>(args[2])?
+        let snapshot = if n == 4 { read<passage.Snapshot>(args[3])? } else { passage.snapshot(r) }
+        return passage.json(passage.route(r, policy, snapshot)?)
+    }
     if n == 2 { return analysis(r, cmd)? }
+    if n == 3 && (cmd == "assess" || cmd == "stage") {
+        let snapshot = read<passage.Snapshot>(args[2])?
+        if cmd == "stage" { return passage.json(passage.stage(r, snapshot)?) }
+        return passage.json(passage.assess(r, snapshot)?)
+    }
+    if cmd == "status" && n == 3 { return passage.json(passage.progress(r, read<passage.Journal>(args[2])?)?) }
+    if cmd == "observations" && n == 3 { return passage.json(passage.observations(r, read<passage.Journal>(args[2])?)?) }
+    if cmd == "resolve" && n == 4 {
+        let location = Location { path: args[2].clone(), run: r.run.clone(), fleet: .None }
+        return resolve_worker(location, r, read<passage.Receipt>(args[3])?)?
+    }
     if cmd == "simulate" { return simulate(r, args)? }
     if cmd == "counterexample" && n == 3 {
         let x = passage.experiment(r, passage.strategy(args[2])?)?
@@ -140,10 +252,17 @@ priv fn run(args: Vec<str>) -> str needs { std.sys.Fs } fails { passage.Invalid,
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     try {
-        let text = run(std.os.args())?
+        let args = std.os.args()
+        if (!args.is_empty() && args[0] == "worker") || (args.len() >= 2 && args[0] == "rollout" && args[1] == "worker") {
+            return worker(args)?
+        }
+        let text = run(args)?
+        let result = exit_code(args, text)?
         std.sys.Stdio.write_out(text)?
-        if !text.ends_with("\n") { std.sys.Stdio.write_out("\n")? }
-        0
+        // The installation receipt binds these exact compact bytes.
+        let exact = args.len() == 5 && args[0] == "rollout" && args[1] == "offer"
+        if !exact && !text.ends_with("\n") { std.sys.Stdio.write_out("\n")? }
+        result
     } catch {
         passage.Invalid { message } => {
             std.sys.Stdio.eprintln("passage: $message")

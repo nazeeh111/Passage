@@ -1,0 +1,172 @@
+namespace passage
+
+// Unlike a whole decision tree, this program is valid for exactly the
+// observed predicate vector. Every other path explicitly fails closed.
+// The ordinary loader cannot accept a partial program as a complete one.
+priv const GUARDED: str = "passage-guarded/1"
+
+@derive(Copy)
+priv struct Bounds {
+    priv must: u64
+    priv may: u64
+    priv possibilities: u64
+}
+
+/// Independent verifier. Group by overlap of *observed* tests alone. It
+/// needs neither the planner's dependency decomposition nor its search.
+/// Enumerate local truth tables, then prove one uniform residual globally.
+priv fn bounds(c: Cut, bits: EvidenceBits) -> Bounds fails { Invalid } {
+    let result = Bounds { must: c.done, may: c.done, possibilities: 1 }
+    let remaining = c.uncertain
+    let constraints = bits.known
+    // Independently discharge fixed predicates from their minimum and
+    // maximum count before grouping overlapping measured predicates.
+    for q in 0..c.sensors.len() {
+        if (constraints & bit(q)) == 0 { continue }
+        let given = count(c.done & c.sensors[q])
+        let upper = given + count(c.uncertain & c.sensors[q])
+        let threshold = c.source.probes[q].threshold
+        if given >= threshold || upper < threshold {
+            if ((bits.positive & bit(q)) != 0) != (given >= threshold) { fail invalid("fixed predicate contradicts evidence") }
+            constraints ^= bit(q)
+        }
+    }
+    while remaining != 0 {
+        let group = remaining & (std.u64.MAX ^ (remaining - 1))
+        let questions: u64 = 0
+        loop {
+            let before = group
+            for q in 0..c.sensors.len() {
+                if (constraints & bit(q)) == 0 || (group & c.sensors[q]) == 0 { continue }
+                group |= c.uncertain & c.sensors[q]
+                questions |= bit(q)
+            }
+            if group == before { break }
+        }
+        if count(group) > 6 || !includes(remaining, group) { fail invalid("oversized or overlapping verification group") }
+        remaining ^= group
+        constraints ^= questions
+        let must = group
+        let may: u64 = 0
+        let rows: u64 = 0
+        let subset = group
+        loop {
+            let answers = signature(c, c.done | subset)
+            if (answers & questions) == (bits.positive & questions) {
+                rows += 1
+                must &= subset
+                may |= subset
+            }
+            if subset == 0 { break }
+            subset = (subset - 1) & group
+        }
+        if rows == 0 { fail invalid("no world satisfies the recorded answers") }
+        result.possibilities *= rows
+        result.must |= must
+        result.may |= may
+    }
+    if constraints != 0 { fail invalid("unverified predicate") }
+    if c.source.policy == "strict" && (c.incompatible & result.may) != 0 {
+        fail invalid("possible historical policy violation")
+    }
+    let different = result.may ^ result.must
+    for i in 0..c.source.contracts.len() {
+        if (different & bit(i)) == 0 { continue }
+        if c.source.contracts[i].mode != "keyed" || !includes(result.must, c.deps[i]) || !includes(c.granted, c.gates[i]) {
+            fail invalid("unconfirmed effect cannot be normalized safely")
+        }
+    }
+    result
+}
+
+priv fn guard_code(c: Cut, bits: EvidenceBits, bound: Bounds) -> Program fails { Invalid } {
+    let length = count(bits.known)
+    let code: Vec<Instruction> = []
+    for q in 0..c.sensors.len() {
+        if (bits.known & bit(q)) == 0 { continue }
+        let next = code.len() + 1
+        let yes = (bits.positive & bit(q)) != 0
+        let stop_pc = length + 1
+        code.push(Instruction {
+            op: "ask", query: q
+            yes: if yes { next } else { stop_pc }, no: if yes { stop_pc } else { next }
+        })
+    }
+    let order = schedule(c.deps, c.all, bound.must)
+    if order.len() + count(bound.must) != count(c.all) { fail invalid("global residual order is cyclic") }
+    // Validate the emitted order as a proof, even if the scheduler changes.
+    let ready = bound.must
+    for i in order {
+        if i >= c.deps.len() || (ready & bit(i)) != 0 || !includes(ready, c.deps[i]) {
+            fail invalid("guarded transfer would violate a dependency")
+        }
+        ready |= bit(i)
+    }
+    if ready != c.all { fail invalid("guarded transfer omits an obligation") }
+    code.push(Instruction { op: "transfer", adopt: bound.must, ensure: bound.may ^ bound.must, order })
+    if length != 0 { code.push(Instruction { op: "reconcile", reasons: 8 }) }
+    let price = price(c, bits.known)
+    Program {
+        format: GUARDED, source: c.source.clone(), code
+        fixed_set: bits.known, fixed_cost: price, worst_cost: price
+        migratable: bound.possibilities, conflicts: []
+    }
+}
+
+/// No execution context exists until the history, sealed prefix, program
+/// and exact postcondition all agree. Every reply is replayed again by
+/// reconstruct, which also checks command correlations and receipt reuse.
+priv fn verify_guarded(r: Request, j: Journal) -> Bridge fails { Invalid } {
+    let c = planning_cut(r)?
+    if !needs_factors(c) || j.program.format != GUARDED || j.program.source != r {
+        fail invalid("guarded journal source mismatch")
+    }
+    if j.records.is_empty() || j.records[0].result != "sealed" { fail invalid("missing guarded seal") }
+    let s = snapshot(r)
+    s.seal = j.records[0].evidence.clone()
+    let n = count(j.program.fixed_set)
+    if n > c.sensors.len() || j.records.len() <= n { fail invalid("incomplete guarded evidence") }
+    for i in 1..=n {
+        let row = j.records[i]
+        if row.result != "yes" && row.result != "no" { fail invalid("inconclusive guarded evidence") }
+        s.readings.push(Reading {
+            probe: row.command.probe.clone(), result: row.result.clone(), evidence: row.evidence.clone()
+        })
+    }
+    let bits = facts(c, s)?
+    let bound = bounds(c, bits)?
+    let program = guard_code(c, bits, bound)?
+    if program != j.program { fail invalid("guarded program does not match the evidence") }
+    Bridge { cut: c, program }
+}
+
+priv fn guarded_stage(c: Cut, s: Snapshot, summary: Assessment) -> Journal fails { Invalid } {
+    let retained = s.clone()
+    retained.readings.clear()
+    for q in c.source.probes {
+        if !summary.support.contains(q.name) { continue }
+        for reading in s.readings {
+            if reading.probe == q.name { retained.readings.push(reading.clone()) }
+        }
+    }
+    let bits = facts(c, retained)?
+    let bound = bounds(c, bits)?
+    let full = bounds(c, facts(c, s)?)?
+    if full.must != bound.must || full.may != bound.may || full.possibilities != bound.possibilities
+        || bound.possibilities != summary.possible || receipt_names(c, bound.must) != summary.confirmed
+        || receipt_names(c, bound.may ^ bound.must) != summary.ensure {
+        fail invalid("decomposition and independent evidence bounds disagree")
+    }
+    let program = guard_code(c, bits, bound)?
+    let session = start(Bridge { cut: c.clone(), program })
+    let seal = Reply { command: session.command(), result: "sealed", evidence: s.seal.clone() }
+    session.record(seal)?
+    for row in retained.readings {
+        let cmd = session.command()
+        if cmd.probe != row.probe { fail invalid("guarded query order mismatch") }
+        let reply = Reply { command: cmd, result: row.result.clone(), evidence: row.evidence.clone() }
+        session.record(reply)?
+    }
+    if !(session.state.phase is .Transfer) { fail invalid("expected a checked global transfer") }
+    session.journal()
+}

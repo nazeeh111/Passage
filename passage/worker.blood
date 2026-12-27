@@ -1,0 +1,154 @@
+namespace passage
+
+/// One request to a host, containing references rather than a full workflow
+/// history. The stable identity deliberately excludes the generation. A
+/// particular attempt includes the generation and prepared revision.
+@derive(Eq, std.Json)
+pub struct Dispatch {
+    pub protocol: str
+    pub id: str
+    pub command: Command
+    pub request: str
+    pub seal: str
+    pub installation: str
+    pub stable_key: str
+    pub attempt: str
+    pub mode: str
+    pub recovery: str
+}
+
+@derive(Eq, std.Json)
+pub struct Receipt {
+    pub id: str
+    pub result: str
+    pub evidence: str
+}
+
+@derive(Eq, std.Json)
+pub struct Progress {
+    pub run: str
+    pub revision: u64
+    pub installed: bool
+    pub state: str
+    pub key: str
+    pub rule: str
+    pub completed: Vec<str>
+    pub pending: Vec<str>
+    pub reason: str
+    pub recovery_required: bool
+    pub review: Option<Dispatch>
+}
+
+priv fn may_resolve(s: Session) -> bool {
+    s.state.moved && s.state.phase is .Reconcile && s.state.stop is .Uncertain
+        && s.bridge.cut.source.contracts[s.state.current].recovery == "final"
+}
+
+/// A resolution is an additional, correlated journal event. It cannot
+/// rewrite the original observation or override a denial or opaque contract.
+priv fn resolve_op(s: Session) -> Command fails { Invalid } {
+    if !may_resolve(s) { fail invalid("no final inspection is eligible for review") }
+    let n = s.state
+    n.phase = .Inspect
+    let cmd = operation(s.bridge, n, s.revision())
+    cmd.action = "resolve"
+    cmd
+}
+
+priv fn envelope(s: Session, cmd: Command) -> Dispatch fails { Invalid } {
+    if s.poisoned || !s.state.moved { fail invalid("worker requires a live installed session") }
+    let c = s.bridge.cut.source.contracts[s.state.current]
+    let identity: Vec<str> = [cmd.run.clone(), c.provider.clone(), c.key.clone(), c.body.clone()]
+    let delivery = Dispatch {
+        protocol: "passage-stdio/1", id: "", command: cmd.clone(), request: request_id(s.bridge.cut.source)
+        seal: "", installation: "", stable_key: fingerprint(std.json.encode(identity)), attempt: ""
+        mode: c.mode.clone(), recovery: c.recovery.clone()
+    }
+    for reply in s.records {
+        if reply.result == "sealed" { delivery.seal = reply.evidence.clone() }
+        if reply.result == "installed" { delivery.installation = reply.evidence.clone() }
+        if reply.result == "prepared" && reply.command.key == cmd.key {
+            let binding: Vec<str> = [
+                "passage-attempt/1", delivery.request.clone(), delivery.seal.clone()
+                delivery.installation.clone(), std.json.encode(reply)
+            ]
+            delivery.attempt = fingerprint(std.json.encode(binding))
+        }
+    }
+    if cmd.action != "approve" && delivery.attempt.is_empty() { fail invalid("no prepared attempt") }
+    // Domain separation and a structured record prevent delimiter collisions.
+    delivery.id = fingerprint(std.json.encode(delivery))
+    delivery
+}
+
+/// The host decides whether to grant an approval or perform a provider
+/// operation. No adapter command or path is ever obtained from history.
+pub fn Session.dispatch(s: Session) -> Dispatch fails { Invalid } {
+    if !(s.state.phase is .Approve | .Submit | .Inspect) { fail invalid("not awaiting a provider response") }
+    envelope(s, s.command())?
+}
+
+/// Prepare is a local durable barrier. A host must persist the resulting
+/// record before it sends the next Dispatch. On write failure, discard s.
+pub fn Session.intent(mut s: Session) fails { Invalid } {
+    if !(s.state.phase is .Prepare) || !s.state.moved { fail invalid("unexpected intent") }
+    let cmd = s.command()
+    let reply = Reply { command: cmd, result: "prepared", evidence: "intent-${s.revision()}" }
+    s.record(reply)?
+}
+
+priv fn receive(mut s: Session, request: Dispatch, response: Receipt) fails { Invalid } {
+    if response.id != request.id { fail invalid("response belongs to a different dispatch") }
+    let reply = Reply { command: request.command.clone(), result: response.result.clone(), evidence: response.evidence.clone() }
+    s.record(reply)?
+}
+
+pub fn Session.receive(mut s: Session, response: Receipt) fails { Invalid } {
+    let request = s.dispatch()?
+    receive(mut s, request, response)?
+}
+
+/// Read-only inspection never re-emits a right to submit. An interrupted
+/// prepare is described as requiring recovery without appending a marker.
+pub fn progress(r: Request, j: Journal) -> Progress fails { Invalid } {
+    let s = reconstruct(r, j)?
+    let cmd = s.command()
+    let restart = s.state.phase is .Submit
+    let review: Option<Dispatch> = if may_resolve(s) { .Some(envelope(s, resolve_op(s)?)?) } else { .None }
+    let c = s.bridge.cut
+    Progress {
+        run: r.run.clone(), revision: s.revision(), installed: s.state.moved
+        state: if restart { "recover" } else { cmd.action.clone() }
+        key: cmd.key.clone(), rule: cmd.rule.clone()
+        completed: receipt_names(c, s.state.done), pending: receipt_names(c, c.all ^ s.state.done)
+        reason: s.reason(), recovery_required: restart, review
+    }
+}
+
+pub fn resolve(r: Request, j: Journal, receipt: Receipt) -> Journal fails { Invalid } {
+    let s = reconstruct(r, j)?
+    let request = envelope(s, resolve_op(s)?)?
+    receive(mut s, request, receipt)?
+    s.journal()
+}
+
+/// Recover a previously stopped pre-install session as a snapshot. Staging
+/// a new path requires the same generation and immutable seal.
+pub fn observations(r: Request, j: Journal) -> Snapshot fails { Invalid } {
+    let s = reconstruct(r, j)?
+    if s.state.moved || !(s.state.phase is .Ask | .Reconcile | .Transfer) {
+        fail invalid("only sealed, uninstalled sessions can supply prior observations")
+    }
+    let evidence = snapshot(r)
+    for record in j.records {
+        if record.result == "sealed" { evidence.seal = record.evidence.clone() }
+        if record.command.action == "ask" && (record.result == "yes" || record.result == "no" || record.result == "unknown") {
+            evidence.readings.push(Reading {
+                probe: record.command.probe.clone(), result: record.result.clone(), evidence: record.evidence.clone()
+            })
+        }
+    }
+    if evidence.seal.is_empty() { fail invalid("no provider seal to reuse") }
+    let _ = assess(r, evidence)?
+    evidence
+}

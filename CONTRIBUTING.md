@@ -7,10 +7,11 @@ Use the compiler pinned in [workspace.blood](workspace.blood). Keep implementati
 ```sh
 blood pkg fetch
 blood --frozen check
-blood --frozen test
+blood --frozen test --timeout 240
 blood --frozen lint
 mkdir -p out
 blood --frozen build passage_cli.main -o out/passage
+blood --frozen build examples.main -o out/examples
 blood --frozen build queue_demo.main -o out/queue
 ```
 
@@ -33,6 +34,26 @@ out/passage verify out/candidate.json
 ```
 
 Check the candidate before replacing any existing record. For the GPU case, also regenerate the typed module with `out/passage emit out/candidate.json` and compare it to `examples/gpu_image.blood`. Keep input indexes stable in the [comparison data](docs/evaluation.md). If a change affects the benchmark or replay semantics, intentionally regenerate the corresponding files and explain the changed observations.
+
+## Additional checks for the rollout and evidence policies
+
+```sh
+out/passage demo
+out/passage demo html > out/demo.html
+out/passage diagram cases/gpu.json > out/gpu.svg
+cmp out/gpu.svg docs/gpu.svg
+blood --frozen test examples/balance_tests.blood examples/policy_tests.blood --timeout 240
+blood --frozen test checks/operations_tests.blood examples/findings_tests.blood --timeout 240
+blood --frozen test cmd/worker_tests.blood cmd/rollout_tests.blood --timeout 240
+```
+
+Before changing the evidence policy, compare [the primary certificate](results/adaptive.policy.json), [the allocation proof](results/adaptive.balanced.json), [the ceiling tradeoff](results/price-frontier.json) and [both sweep ranges](docs/outages.md#reproduce). Replay the [four-run rollout](docs/operations.md#four-runs-one-upgrade) in a fresh directory. Regenerate its synthetic batch and worker fixtures only from `out/examples batch 0` through `batch 3` and `out/examples replies GPU-37` through `GPU-40`. Preserve all real provider records separately.
+
+Run the optimized test subset from a shell that expands the globs below.
+
+```sh
+blood --frozen test --engine native --release --timeout 240 passage/*_tests.blood examples/*_tests.blood cmd/*_tests.blood queue/*_tests.blood checks/fixtures_tests.blood checks/image_tests.blood checks/model_tests.blood checks/operations_tests.blood checks/temporal_tests.blood
+```
 
 ## Review discipline
 

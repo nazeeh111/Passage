@@ -1,0 +1,152 @@
+namespace passage_cli
+
+// A self-contained rehearsal. No paths, contracts or receipts come from
+// arguments and no write or external service is available in this module.
+priv struct DemoTrace {
+    priv events: Vec<str>
+    priv submits: u64
+    priv completed: u64
+    priv moved: bool
+    priv result: str
+}
+
+priv struct Demo {
+    priv history: str
+    priv bits: u64
+    priv world_count: u64
+    priv accepted: DemoTrace
+    priv absent: DemoTrace
+    priv unknown: DemoTrace
+    priv outage: passage.Drill
+    priv cohort: examples.Cohort
+    priv fanout: passage.Fanout
+}
+
+priv fn demo_trace(r: passage.Request, observation: str) -> DemoTrace fails { passage.Invalid } {
+    let s = passage.start(passage.compile(r)?)
+    let events: Vec<str> = []
+    let submits: u64 = 0
+    while !s.state().terminal() {
+        if s.revision() > 64 { fail bad("rehearsal did not terminate") }
+        let cmd = s.command()
+        let value = match cmd.action {
+            "seal" => "sealed", "ask" => observation.clone(), "transfer" => "installed"
+            "approve" => "grant", "prepare" => "prepared", "inspect" => "found"
+            "submit" => "accepted", _ => fail bad("unexpected rehearsal command")
+        }
+        if cmd.action == "submit" && cmd.key == "gpu" {
+            submits += 1
+            events.push("submit gpu   ·   reply lost after acceptance")
+            // Simulate an actual journal round trip, including restart.
+            let log = passage.decode<passage.Journal>(std.json.encode(s.journal()))?
+            s = passage.recover(r, log)?
+            if s.command().action != "inspect" { fail bad("a restart did not require inspection") }
+            continue
+        }
+        if cmd.action != "prepare" {
+            let detail = if cmd.key.is_empty() { cmd.probe.clone() } else { cmd.key.clone() }
+            let subject = if detail.is_empty() { "" } else { " $detail" }
+            let rule = if cmd.rule.is_empty() { "" } else { " ${cmd.rule}" }
+            events.push("${cmd.action}$subject$rule   ·   $value")
+        }
+        let reply = passage.Reply { command: cmd, result: value, evidence: "demo-${s.revision()}" }
+        s.record(reply)?
+    }
+    let verified = passage.progress(r, s.journal())?
+    events.push(verified.state.clone())
+    DemoTrace {
+        events, submits, completed: verified.completed.len()
+        moved: verified.installed, result: verified.state.clone()
+    }
+}
+
+priv fn rehearse() -> Demo fails { passage.Invalid } {
+    let blind = passage.compile(examples.sample("blind")?)?
+    let advice = passage.advise(blind.input())
+    let r = examples.gpu()
+    let history: Vec<str> = []
+    for event in r.history { history.push("${event.kind} ${event.key} ${event.value}") }
+    let report = Demo {
+        history: std.text.join(history, "\n"), bits: advice.minimum_receipts
+        world_count: blind.input().worlds().len(), accepted: demo_trace(r, "yes")?
+        absent: demo_trace(r, "no")?, unknown: demo_trace(r, "unknown")?
+        outage: passage.outages(examples.adaptive())?, cohort: examples.cohort()?
+        fanout: passage.fanout(examples.shards(31)?)?
+    }
+    if blind.program().migratable != 0 || report.bits != 1 || report.accepted.submits != 0 || report.absent.submits != 1
+        || report.unknown.moved || report.unknown.submits != 0 || report.accepted.result != "complete"
+        || report.absent.result != "complete" || report.unknown.result != "reconcile" {
+        fail bad("unexpected GPU rehearsal outcome")
+    }
+    report
+}
+
+priv fn trace_text(t: DemoTrace) -> str { std.text.join(t.events, "\n") }
+
+priv fn demo_summary(d: Demo) -> str {
+    let c = d.cohort
+    let n = d.outage.rows.len()
+    let text = "PASSAGE / GPU-37     trainer-1 -> trainer-2     local rehearsal\n\n"
+    text.push("${d.history}\n\n")
+    text.push("${d.world_count} possible histories. The sealed queue can distinguish them with ${d.bits} bit.\n\n")
+    text.push("  QUEUE ANSWER    HANDOFF       NEW GPU SUBMITS     RESULT\n")
+    text.push("  unavailable     hold                ${d.unknown.submits}            ${d.unknown.result}\n")
+    text.push("  accepted        adopt               ${d.accepted.submits}            ${d.accepted.result}\n")
+    text.push("  absent          approve first       ${d.absent.submits}            ${d.absent.result}\n\n")
+    text.push("ABSENT / lose the reply again after handoff\n${trace_text(d.absent)}\n\n")
+    text.push("Two jobs, healthy or one probe down     ${d.outage.compiled.transfers}/$n handoffs, ${d.outage.balanced.transfers}/$n with fallback\n")
+    text.push("Two-run rename, retirement ticks       Passage ${c.passage_ticks}   manual ${c.manual_ticks}   pinned ${c.pin_ticks}\n")
+    text.push("31 independent jobs                    ${d.fanout.worlds} possible histories, ${d.fanout.local_worlds} local states\n\n")
+    text.push("No external calls or files changed. Use passage demo html for the interactive report.\n")
+    text
+}
+
+priv fn choice_view(id: str, title: str, explanation: str, t: DemoTrace) -> str {
+    let view = "<article class='outcome $id'><h3>$title</h3><p>$explanation</p>"
+    view.push("<p><b>New GPU submissions · ${t.submits}</b> · ${t.completed} effects confirmed · <b>${t.result}</b></p>")
+    view.push("<pre>${escape(trace_text(t))}</pre></article>")
+    view
+}
+
+priv fn demo_report(d: Demo) -> str {
+    let theme = """
+.selector{border:0;padding:0;margin:0;min-width:0}
+.selector legend{font-weight:650;padding:0 0 14px}
+.selector input{position:absolute;opacity:0}
+.selector label{display:inline-block;padding:10px 17px;border-radius:30px;border:1px solid #71868a;color:var(--ink);cursor:pointer;margin:0 5px 8px 0;font-weight:560}
+.selector input:checked+label{background:var(--ink);color:white}
+.selector input:focus-visible+label{outline:3px solid var(--coral);outline-offset:3px}
+.outcome{display:none;border-top:1px solid var(--hair);margin-top:12px}
+.outcome h3{font:normal clamp(26px,4vw,36px)/1.2 Georgia,serif;margin:28px 0 12px}
+#unknown:checked~.unknown,#accepted:checked~.accepted,#absent:checked~.absent{display:block}
+@media print{.outcome{display:block;break-inside:avoid}.selector input,.selector label,.selector legend{display:none}}
+"""
+    let html = styles().replace("Migration review", "GPU rehearsal").replace("</style>", "$theme</style>")
+    html.push("<div class='meta'><b>GPU-37</b> TRAINER-1 → TRAINER-2 / OFFLINE REHEARSAL</div>")
+    html.push("<h1>Did the queue accept the GPU job?</h1><p>The upgrade begins after the queue stops responding. This is everything the old worker saved.</p>")
+    html.push("<pre>${escape(d.history)}</pre><p>Two histories fit those five events. Retrying a job the queue already accepted can pay for training twice. Skipping a missing job leaves the workflow waiting forever.</p>")
+    html.push("<section><h2>One bit changes the plan</h2><p>First seal the old generation. A final absence must exclude late delivery. Try each possible response from the queue.</p>")
+    html.push("<fieldset class='selector'><legend>Which answer can the provider stand behind?</legend>")
+    html.push("<input id='unknown' type='radio' name='answer' checked><label for='unknown'>Unavailable</label>")
+    html.push("<input id='accepted' type='radio' name='answer'><label for='accepted'>Accepted</label>")
+    html.push("<input id='absent' type='radio' name='answer'><label for='absent'>Absent</label>")
+    html.push(choice_view("unknown", "Stop for reconciliation", "Keep the original intent. The worker has no safe way to decide whether it should submit.", d.unknown))
+    html.push(choice_view("accepted", "Adopt the existing job", "The target collects the result, releases the old reservation and asks for quality approval before publishing.", d.accepted))
+    html.push(choice_view("absent", "Get a new approval", "The old owner approval cannot satisfy the new budget rule. In this run the new submission also loses its reply. On restart the worker inspects the prepared attempt and finds the job.", d.absent))
+    html.push("</fieldset></section><section><h2>What if a status source fails?</h2>")
+    let n = d.outage.rows.len()
+    html.push("<p>Two pending jobs have four possible acceptance patterns. Test each against a healthy menu and each of four single-source failures.</p>")
+    html.push("<dl><div><dt>Stop on failure</dt><dd>${d.outage.compiled.transfers} / $n</dd></div><div><dt>With fallback</dt><dd>${d.outage.balanced.transfers} / $n</dd></div><div><dt>Worst fallback cost</dt><dd>${d.outage.balanced.worst_cost} units</dd></div></dl></section>")
+    let c = d.cohort
+    html.push("<section><h2>When can old workers retire?</h2><p>A separate two-run rename test requires both installations and closed admission. These are simulated ticks until retirement. The target may still have work left.</p>")
+    html.push("<dl><div><dt>Passage</dt><dd>${c.passage_ticks}</dd></div><div><dt>Manual lookup</dt><dd>${c.manual_ticks}</dd></div><div><dt>Version pinning</dt><dd>${c.pin_ticks}</dd></div></dl></section>")
+    html.push("<aside><strong>What this demonstrates</strong><p>Blood computed each path and replayed its journal. These local examples assume truthful receipts and a working generation fence. No live provider was contacted.</p></aside>")
+    html.push("<footer><span>PASSAGE / 0.2</span><span>LOCAL SIMULATION</span></footer></main></body></html>")
+    html
+}
+
+priv fn demo(args: Vec<str>) -> str fails { passage.Invalid } {
+    if args.len() == 1 { return demo_summary(rehearse()?) }
+    if args.len() == 2 && args[1] == "html" { return demo_report(rehearse()?) }
+    fail bad("use demo or demo html")
+}

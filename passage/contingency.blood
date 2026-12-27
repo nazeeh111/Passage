@@ -1,0 +1,116 @@
+namespace passage
+
+/// A table contains all subproblems needed to check every alternative,
+/// including alternatives that the recommended policy never chooses.
+/// 'worlds' is a bit set of Cut.worlds() indices, 'down' of probe indices.
+@derive(Eq, std.Json)
+pub struct Decision {
+    pub worlds: u64
+    pub down: u64
+    pub action: str
+    pub probe: str
+    pub price: u64
+}
+
+/// A priced evidence policy, never an authorization to install or send.
+@derive(Eq, std.Json)
+pub struct Policy {
+    pub format: str
+    pub request: str
+    pub outages: u64
+    pub price: u64
+    pub decisions: Vec<Decision>
+    pub allocation: Vec<Allocation> = []
+}
+
+@derive(Copy, Eq, Hash, Ord)
+priv struct Problem {
+    priv worlds: u64
+    priv down: u64
+}
+
+priv const POLICY: str = "passage-contingency/1"
+priv const MAX_DECISIONS: u64 = 32768
+
+priv struct Search {
+    priv outages: u64
+    priv layouts: Map<u64, Partition>
+    priv prices: Map<Problem, u64>
+    priv rows: Vec<Decision>
+}
+
+priv fn after_losses(c: Cut, down: u64) -> Partition {
+    let restricted = c.clone()
+    for i in 0..c.sensors.len() {
+        if (down & bit(i)) != 0 { restricted.sensors[i] = 0 }
+    }
+    partition(restricted)
+}
+
+/// Every answer either strictly narrows the belief or removes the query.
+/// Failed probes still cost their declared price. A hold is permitted only
+/// where no world can transfer using all the surviving instruments.
+priv fn contingent(c: Cut, problem: Problem, mut search: Search) -> u64 fails { Invalid } {
+    if search.prices.lookup(problem) is .Some(price) { return price }
+    let group = problem.worlds
+    let down = problem.down
+    if !search.layouts.contains(down) { search.layouts.insert(down, after_losses(c, down)) }
+    let .Some(p) = search.layouts.get_view(down) else { fail invalid("missing outage partition") }
+    let simple = uniform(p, group)
+    let row = Decision { worlds: group, down, action: "review", probe: "", price: 0 }
+    if simple {
+        for i in 0..c.worlds.len() {
+            if (group & bit(i)) != 0 && p.rejected[i] == 0 { row.action = "install" }
+        }
+    } else {
+        row.price = std.u64.MAX
+        row.action = "ask"
+        // Isolate the splitting masks from the mutable search table.
+        let columns = p.columns.clone()
+        let allow_failure = count(down) < search.outages
+        // Equal-price columns with identical answers are interchangeable.
+        // After failure, their siblings remain live. Erasing the whole class
+        // here would spuriously treat a replica outage as a total loss.
+        let representatives: Vec<u64> = []
+        for q in 0..columns.len() {
+            let yes = group & columns[q]
+            if yes == 0 || yes == group { continue }
+            let duplicate = for prior in representatives {
+                if columns[prior] == columns[q] && c.source.probes[prior].cost == c.source.probes[q].cost {
+                    break true
+                }
+            } else { false }
+            if duplicate { continue }
+            representatives.push(q)
+            let left = contingent(c, Problem { worlds: group ^ yes, down }, mut search)?
+            let right = contingent(c, Problem { worlds: yes, down }, mut search)?
+            let worst = std.num.max(left, right)
+            if allow_failure {
+                let unavailable = contingent(c, Problem { worlds: group, down: down | bit(q) }, mut search)?
+                worst = std.num.max(worst, unavailable)
+            }
+            let value = c.source.probes[q].cost + worst
+            if value < row.price {
+                row.price = value
+                row.probe = c.source.probes[q].name.clone()
+            }
+        }
+        if row.price == std.u64.MAX { fail invalid("unsplittable contingency state") }
+    }
+    if search.rows.len() >= MAX_DECISIONS { fail invalid("policy exceeds 32768 states, use assess") }
+    search.prices.insert(problem, row.price)
+    let price = row.price
+    search.rows.push(row)
+    price
+}
+
+/// Minimize worst remaining cost against an adversary that can hide up to
+/// 'outages' distinct probes. Each observed failure persists for this cut.
+pub fn harden(r: Request, outages: u64) -> Policy fails { Invalid } {
+    let c = prepare(r)?
+    if outages > c.sensors.len() { fail invalid("more outages than probes") }
+    let search = Search { outages, layouts: [], prices: [], rows: [] }
+    let root = Problem { worlds: universe(c.worlds.len()), down: 0 }
+    let price = contingent(c, root, mut search)?
+    Policy { format: POLICY, request: request_id(r), outages, price, decisions: search.rows }
+}

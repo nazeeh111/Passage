@@ -1,0 +1,77 @@
+namespace passage_cli
+
+priv fn response(mut entry: passage.Entry, value: str) {
+    entry.result = value.clone()
+    entry.evidence = "$value-${entry.run}"
+}
+
+test "four-run rollout commands preserve the ledger on preview, redelivery, bad answers and bad installs" {
+    provide { std.sys.Host } {
+        let temp = std.r#test.TempDir.new()?
+        defer std.r#test.TempDir.close_quiet(move temp)
+        let fleet = temp.join("runs.json")?
+        let log = temp.join("ledger.json")?
+        let file = temp.join("batch.json")?
+        let text = run(["roster", "cases/rollout/template.json", "cases/rollout/runs.jsonl", "close-19"])?
+        let f = passage.decode<passage.Fleet>(text)?
+        assert f.runs.len() == 4
+        save(fleet, f)?
+        let initial = run(["rollout", "init", fleet.clone(), log.clone()])?
+        assert initial.contains("installed 0/4")
+        let gates: Vec<str> = ["rollout", "gate", fleet.clone(), log.clone()]
+        assert exit_code(gates, run(gates)?)? == 3
+        let load: Vec<str> = ["rollout", "work", fleet.clone(), log.clone()]
+        let command: Vec<str> = ["rollout", "apply", fleet.clone(), log.clone(), file.clone()]
+        let preview: Vec<str> = ["rollout", "preview", fleet.clone(), log.clone(), file.clone()]
+        let seals = passage.decode<passage.Batch>(run(load)?)?
+        for e in mut seals.entries { response(mut e, "sealed") }
+        save(file, seals)?
+        let before = std.sys.Fs.read_text(log)?
+        assert run(preview)?.contains("ready 2")
+        assert std.sys.Fs.read_text(log)? == before
+        assert run(command)?.contains("ready 2")
+        let frozen = std.sys.Fs.read_text(log)?
+        assert run(command)?.contains("Already recorded")
+        assert std.sys.Fs.read_text(log)? == frozen
+        let answers = passage.decode<passage.Batch>(run(load)?)?
+        response(mut answers.entries[0], "yes")
+        response(mut answers.entries[1], "unknown")
+        response(mut answers.entries[2], "installed")
+        response(mut answers.entries[3], "installed")
+        let altered = answers.clone()
+        altered.entries[3].subject = "spoofed"
+        save(file, altered)?
+        let rejected = try {
+            let _ = run(command)?
+            false
+        } catch { passage.Invalid { .. } => true, _ => ? }
+        assert rejected
+        assert std.sys.Fs.read_text(log)? == frozen
+        save(file, answers)?
+        assert run(command)?.contains("installed 2/4")
+        let report = run(["rollout", "report", fleet.clone(), log.clone()])?
+        assert report.contains("Keep trainer-1 available")
+        assert report.contains("indistinguishable outcomes")
+        assert !report.contains("<script")
+        let waiting = passage.decode<passage.Batch>(run(load)?)?
+        assert waiting.entries.len() == 2
+        response(mut waiting.entries[0], "installed")
+        response(mut waiting.entries[1], "no")
+        save(file, waiting)?
+        assert run(command)?.contains("installed 3/4")
+        assert exit_code(gates, run(gates)?)? == 3
+        let remaining = passage.decode<passage.Batch>(run(load)?)?
+        response(mut remaining.entries[0], "installed")
+        save(file, remaining)?
+        assert run(command)?.contains("RETIRE")
+        assert exit_code(gates, run(gates)?)? == 0
+        let journal = run(["rollout", "export", fleet.clone(), log.clone(), "GPU-38"])?
+        let s = passage.recover(f.runs[1], passage.decode<passage.Journal>(journal)?)?
+        assert s.command().rule == "budget-v2"
+        assert s.state().retired()
+        let complete = std.sys.Fs.read_text(log)?
+        save(file, seals)?
+        assert run(command)?.contains("Already recorded")
+        assert std.sys.Fs.read_text(log)? == complete
+    }
+}

@@ -1,0 +1,50 @@
+namespace passage
+
+/// The complete nondominated set within the finite observation grammar.
+/// Each point is recoverable using budget(r, primary, point.worst).
+@derive(Eq, std.Json)
+pub struct PricePoint {
+    pub worst: u64
+    pub total: u64
+    pub first_probe: str
+}
+
+@derive(Eq, std.Json)
+pub struct Tradeoffs {
+    pub request: str
+    pub outages: u64
+    pub cases: u64
+    pub minimum_transferable: u64
+    pub points: Vec<PricePoint>
+}
+
+/// Descend by the actual maximum cost, not by individual integer units.
+/// With total minimized first and worst as tiebreaker, a selected point
+/// dominates every other strategy whose worst lies in [actual, limit].
+pub fn tradeoffs(r: Request, outages: u64) -> Tradeoffs fails { Invalid } {
+    let c = prepare(r)?
+    let p = harden(r, outages)?
+    let proof = validate_policy(c, p)?
+    let limit = price(c, universe(c.sensors.len()))
+    let reverse: Vec<PricePoint> = []
+    loop {
+        if reverse.len() == 128 { fail invalid("over 128 tradeoffs, choose a specific ceiling") }
+        let selected = refine(c, p, proof.audit, limit)?
+        let report = validate_policy(c, selected)?.report
+        let .Some(total) = report.total_cost else { fail invalid("tradeoff lacks a cost proof") }
+        let last = selected.allocation[selected.allocation.len() - 1]
+        let first = if last.worst == 0 { "" } else { r.probes[last.query].name.clone() }
+        if !reverse.is_empty() && total <= reverse[reverse.len() - 1].total {
+            fail invalid("dominated frontier point")
+        }
+        reverse.push(PricePoint { worst: report.policy_cost, total, first_probe: first })
+        if report.policy_cost == p.price { break }
+        limit = report.policy_cost - 1
+    }
+    let result = Tradeoffs {
+        request: request_id(r), outages, cases: proof.report.scenarios * c.worlds.len()
+        minimum_transferable: proof.report.minimum_transferable, points: []
+    }
+    for i in 0..reverse.len() { result.points.push(reverse[reverse.len() - i - 1].clone()) }
+    result
+}

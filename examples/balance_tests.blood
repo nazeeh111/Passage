@@ -1,0 +1,147 @@
+namespace examples
+
+// Directly enumerate pairs of hidden job states and unavailable sets. The
+// oracle is intentionally independent of the two certificate recurrences.
+@derive(Copy)
+priv struct Hidden {
+    priv world: u64
+    priv down: u64
+    priv move_ok: bool
+}
+
+priv fn permits_terminal(scenarios: Vec<Hidden>) -> bool {
+    if scenarios.is_empty() { return true }
+    let first = scenarios[0]
+    for row in scenarios {
+        if first.move_ok != row.move_ok || (first.move_ok && row.world != first.world) { return false }
+    }
+    true
+}
+
+priv fn direct_total(probes: Vec<passage.Probe>, rows: Vec<Hidden>, unused: u64, limit: u64) -> u64 {
+    if permits_terminal(rows) { return 0 }
+    let best = std.u64.MAX
+    for i in 0..probes.len() {
+        let unit: u64 = 1
+        let mask = unit << i
+        if (unused & mask) == 0 || probes[i].cost > limit { continue }
+        let yes: Vec<Hidden> = []
+        let no: Vec<Hidden> = []
+        let outage: Vec<Hidden> = []
+        for scenario in rows {
+            if (scenario.down & mask) != 0 { outage.push(scenario) }
+            else if observes(probes[i], scenario.world) { yes.push(scenario) }
+            else { no.push(scenario) }
+        }
+        let left = limit - probes[i].cost
+        let total = rows.len() * probes[i].cost
+        for bucket in [yes, no, outage] {
+            let part = direct_total(probes, bucket, unused ^ mask, left)
+            if part == std.u64.MAX {
+                total = part
+                break
+            }
+            total += part
+        }
+        best = std.num.min(best, total)
+    }
+    best
+}
+
+priv fn direct_cases(sensors: Vec<passage.Probe>, reserve: u64) -> Vec<Hidden> {
+    let result: Vec<Hidden> = []
+    let unit: u64 = 1
+    for down in 0..(unit << sensors.len()) {
+        if population(down) > reserve { continue }
+        let live: Vec<passage.Probe> = []
+        for i in 0..sensors.len() {
+            if (down & (unit << i)) == 0 { live.push(sensors[i].clone()) }
+        }
+        for world in 0..4 {
+            result.push(Hidden { world, down, move_ok: unique_world(live, world) })
+        }
+    }
+    result
+}
+
+test "worst-cost constrained aggregate optima match direct enumeration of physical scenarios" {
+    let base = adaptive()
+    let unit: u64 = 1
+    for set in 0..16 {
+        let r = base.clone()
+        r.probes.clear()
+        for i in 0..4 {
+            if (set & (unit << i)) == 0 { continue }
+            let sensor = base.probes[i].clone()
+            sensor.cost = 1 + (set * i + 3 * i + 7) % 5
+            r.probes.push(sensor)
+        }
+        for reserve in 0..=r.probes.len() {
+            let raw = passage.harden(r, reserve)?
+            let optimized = passage.balance(r, raw)?
+            let report = passage.route(r, optimized, sealed(r))?
+            let cases = direct_cases(r.probes, reserve)
+            let all = (unit << r.probes.len()) - 1
+            let best = direct_total(r.probes, cases, all, raw.price)
+            assert report.total_cost == .Some(best)
+            assert report.policy_cost == raw.price
+            assert report.checked_allocations == optimized.allocation.len()
+            assert cases.len() == report.worlds * report.scenarios
+        }
+    }
+}
+
+test "tampering with the budget proof or its interaction state is rejected before routing" {
+    let r = adaptive()
+    let p = passage.balance(r, passage.harden(r, 1)?)?
+    let last = p.allocation.len() - 1
+    let bad = p.clone()
+    bad.allocation[last].total -= 1
+    assert (try passage.route(r, bad, sealed(r))).is_err()
+    bad = p.clone()
+    bad.allocation[last].worst = 0
+    assert (try passage.route(r, bad, sealed(r))).is_err()
+    bad = p.clone()
+    bad.allocation[0].decision = std.u64.MAX
+    assert (try passage.route(r, bad, sealed(r))).is_err()
+    bad = p.clone()
+    bad.allocation[0].attempts = 0
+    assert (try passage.route(r, bad, sealed(r))).is_err()
+    bad = p.clone()
+    bad.allocation = bad.allocation.slice(1, p.allocation.len())
+    assert (try passage.route(r, bad, sealed(r))).is_err()
+    let s = sealed(r)
+    let first = passage.route(r, p, s)?
+    for reply in first.example_path {
+        let now = passage.route(r, p, s)?
+        assert now.next_probe == reply.probe
+        s.readings.push(observation(reply.probe, reply.result))
+    }
+    let end = passage.route(r, p, s)?
+    assert end.worst_remaining == 0 && end.spent == p.price
+    assert passage.recover(r, passage.stage(r, s)?)?.command().action == "transfer"
+}
+
+test "price frontier matches every integer ceiling in a direct search, including partial coverage" {
+    for size in 1..=4 {
+        let r = adaptive()
+        r.probes = r.probes.slice(0, size)
+        let scenarios = direct_cases(r.probes, 1)
+        let unit: u64 = 1
+        let maximum: u64 = 0
+        for q in r.probes { maximum += q.cost }
+        let curve = passage.tradeoffs(r, 1)?
+        let seen: u64 = 0
+        let prior = std.u64.MAX
+        for cap in 0..=maximum {
+            let direct = direct_total(r.probes, scenarios, (unit << size) - 1, cap)
+            if direct < prior {
+                assert seen < curve.points.len()
+                assert curve.points[seen].worst == cap && curve.points[seen].total == direct
+                prior = direct
+                seen += 1
+            }
+        }
+        assert curve.points.len() == seen
+    }
+}

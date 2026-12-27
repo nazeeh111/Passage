@@ -1,0 +1,26 @@
+{
+  "roster": "fe7b1ec18c0141b51cfc304ae563179c6b74c6da7ecb004ad2a7b91afb8298f5",
+  "revision": 2,
+  "entries": [
+    {
+      "run": "GPU-37",
+      "epoch": 19,
+      "request": "e8e199ace4b6fc9f2a3bb63c13f79e025c119cfe9c8d27b90a0d8c2c6a687a0f",
+      "seal": "demo-GPU-37-0-sealed",
+      "action": "install",
+      "subject": "5bf3fbdd2bdea6351c1193c60fed3402f3c61108dc88dc38275c6fc78008aacc",
+      "result": "installed",
+      "evidence": "demo-GPU-37-2-installed"
+    },
+    {
+      "run": "GPU-38",
+      "epoch": 19,
+      "request": "1a20855262d72e1c0dcb45de3c49c517c7d256f97c6fb33dbd01990c571c300d",
+      "seal": "demo-GPU-38-0-sealed",
+      "action": "ask",
+      "subject": "sealed-queue",
+      "result": "no",
+      "evidence": "demo-GPU-38-2-no"
+    }
+  ]
+}

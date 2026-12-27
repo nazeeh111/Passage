@@ -2,6 +2,8 @@
 
 Run from the workspace root with Blood 0.0.24. If you have the prebuilt macOS archive, skip the build commands. These commands operate on local sample files. Use a new directory so another rehearsal cannot be overwritten.
 
+For the host-driven JSON Lines loop, see [the worker protocol](worker.md). For multiple runs, see [the rollout walkthrough](operations.md). This page shows the lower-level queue, journal and one-off reconciliation paths.
+
 ## Two independent durable files
 
 ```sh
@@ -67,7 +69,9 @@ out/passage resume cases/gpu.json out/manual.journal
 | prepare | prepared | Persist an intent before publishing a submission command |
 | submit | accepted, lost | Acknowledged or uncertain provider outcome |
 | inspect | found, absent, unknown | Recover a receipt, establish final absence, or follow the retry contract |
-| complete, reconcile | none | Terminal for this program |
+| complete, reconcile | none | Normal dispatch stops. Only a final unresolved inspection can receive a separate late resolution |
+
+Use `status` for read-only inspection. Use [`resolve`](worker.md#late-final-inspection) with the exact review envelope for a later definitive inspection of a held target attempt. For a sealed program that has yet to transfer, [`observations` and `assess`](evidence.md) can recover from an unavailable question while retaining the original log.
 
 A crash or a retry is also accepted at any nonterminal phase. From submit, either leads to inspection. On restart, `resume` consumes an exposed submit by persisting a crash marker. It will never print the same prepared submit again. A late reply for the earlier revision is rejected. A preexisting journal is never overwritten by `open`. The CLI uses bounded regular-file reads, a sibling advisory lock and stable atomic replacement with readback. Use a private directory on a filesystem with reliable local locking and durable rename. On an I/O error, read the authoritative log before retrying. Do not fork copies of that log as competing dispatchers.
 

@@ -1,0 +1,16 @@
+{
+  "roster": "fe7b1ec18c0141b51cfc304ae563179c6b74c6da7ecb004ad2a7b91afb8298f5",
+  "revision": 3,
+  "entries": [
+    {
+      "run": "GPU-38",
+      "epoch": 19,
+      "request": "1a20855262d72e1c0dcb45de3c49c517c7d256f97c6fb33dbd01990c571c300d",
+      "seal": "demo-GPU-38-0-sealed",
+      "action": "install",
+      "subject": "593a25220bdc28290219b651e2dd767203cedaffee813b15a6d107f58b898590",
+      "result": "installed",
+      "evidence": "demo-GPU-38-3-installed"
+    }
+  ]
+}

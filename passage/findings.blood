@@ -1,0 +1,124 @@
+namespace passage
+
+/// A blind run can still require a fence for externally adjudicated facts.
+/// The migration planner never assumes such facts can be obtained.
+priv fn reviewable(r: Request, a: Assessment) -> bool {
+    if a.action != "review" || a.need_receipts.is_empty() { return false }
+    for contract in r.contracts {
+        if contract.recovery == "final" && a.unresolved.contains(contract.key) { return true }
+    }
+    false
+}
+
+/// Findings do not grant an install. They propose a new request, preserving
+/// every old event and every definitive observation. The old seal, outages
+/// and findings remain visible in the transaction log. A new seal is required.
+priv fn revise(r: Request, s: Snapshot, rows: Vec<Entry>) -> Request fails { Invalid } {
+    let c = planning_cut(r)?
+    let a = evaluation(c, s)?
+    if s.seal.is_empty() || !reviewable(r, a) { fail invalid("expected a sealed pre-install evidence hold") }
+    if r.epoch >= std.u64.MAX - 1 { fail invalid("generation exhausted") }
+    let revised = r.clone()
+    let checked: Set<str> = []
+    let evidence: Set<str> = []
+    for e in rows {
+        let i = index_of(r, e.subject)?
+        if (c.uncertain & bit(i)) == 0 || r.contracts[i].recovery != "final" {
+            fail invalid("finding requires a final contract on an open send")
+        }
+        if !checked.insert(e.subject.clone()) || !evidence.insert(e.evidence.clone()) {
+            fail invalid("duplicate finding or evidence reference")
+        }
+        if e.result != "found" && e.result != "absent" { fail invalid("expected found or absent") }
+        let kind = if e.result == "found" { "ack" } else { "absent" }
+        revised.history.push(Event { kind, key: e.subject.clone(), value: e.evidence.clone() })
+    }
+    revised.epoch += 1
+    let next = planning_cut(revised)?
+    // The next epoch must imply all previous conclusive answers. A merely
+    // consistent extension could quietly forget a correlation on reseal.
+    for value in s.readings {
+        if value.result == "unknown" { continue }
+        let q = probe_id(r, value.probe)?
+        let minimum = outcome(next, next.done, q)
+        let maximum = outcome(next, next.done | next.uncertain, q)
+        if minimum != maximum || minimum != (value.result == "yes") {
+            fail invalid("findings contradict or fail to preserve ${value.probe}")
+        }
+    }
+    if evaluation(next, snapshot(revised))?.transferable == 0 {
+        fail invalid("findings do not restore a transferable history")
+    }
+    revised
+}
+
+/// Return blank lines for manual provider review, including every key
+/// that might be needed to preserve a prior aggregate status. The operator
+/// may remove redundant lines before previewing the transaction.
+pub fn findings(f: Fleet, state: Rollout, run: str) -> Batch fails { Invalid } {
+    let p = project(f, state)?
+    let .Some(i) = p.indexes.lookup(run) else { fail invalid("run outside roster") }
+    let r = p.effective.runs[i]
+    let s = p.inputs[i]
+    if p.installed.contains(run) || s.seal.is_empty() || !reviewable(r, assess(r, s)?) {
+        fail invalid("expected a sealed pre-install evidence hold")
+    }
+    let c = planning_cut(r)?
+    let batch = Batch { roster: state.roster.clone(), revision: state.batches.len(), entries: [] }
+    for j in 0..r.contracts.len() {
+        if (c.uncertain & bit(j)) != 0 && r.contracts[j].recovery == "final" {
+            batch.entries.push(proposal(s, "finding", r.contracts[j].key))
+        }
+    }
+    batch
+}
+
+/// Original roster identity is the immutable trust anchor. This view
+/// includes all reviewed generations and an optional late admission fence.
+pub fn effective_roster(f: Fleet, state: Rollout) -> Fleet fails { Invalid } {
+    project(f, state)?.effective
+}
+
+pub fn rollout_request(f: Fleet, state: Rollout, run: str) -> Request fails { Invalid } {
+    let p = project(f, state)?
+    let .Some(i) = p.indexes.lookup(run) else { fail invalid("run outside roster") }
+    p.effective.runs[i].clone()
+}
+
+/// Offered bytes must be durably installed at the host before returning an
+/// installed receipt. This function neither commits nor sends an operation.
+pub fn offer(f: Fleet, state: Rollout, run: str) -> Journal fails { Invalid } {
+    let p = project(f, state)?
+    let .Some(i) = p.indexes.lookup(run) else { fail invalid("run outside roster") }
+    if p.installed.contains(run) { fail invalid("run already transferred, use export") }
+    stage(p.effective.runs[i], p.inputs[i])?
+}
+
+/// An admission barrier is an external assertion that the roster is
+/// exhaustive and no new old-version work can arrive. It stands alone.
+priv fn close_entry(id: str, old: str) -> Entry {
+    Entry {
+        run: "", epoch: 0, request: id.clone(), seal: "", action: "close"
+        subject: old.clone(), result: "", evidence: ""
+    }
+}
+
+priv fn accept_closure(mut p: Projection, batch: Batch) fails { Invalid } {
+    let e = batch.entries[0]
+    let expected = close_entry(batch.roster, p.effective.runs[0].old.version)
+    expected.result = "closed"
+    expected.evidence = e.evidence.clone()
+    if !p.effective.barrier.is_empty() || !token(e.evidence) || batch.entries.len() != 1 || expected != e {
+        fail invalid("expected a single fresh admission closure for the exact roster")
+    }
+    p.effective.barrier = e.evidence.clone()
+}
+
+pub fn closure_form(f: Fleet, state: Rollout) -> Batch fails { Invalid } {
+    let p = project(f, state)?
+    if !p.effective.barrier.is_empty() { fail invalid("admission already closed") }
+    Batch {
+        roster: state.roster.clone(), revision: state.batches.len()
+        entries: [close_entry(state.roster, f.runs[0].old.version)]
+    }
+}

@@ -101,8 +101,8 @@ priv fn replay_history(mut c: Cut, old: Graph) fails { Invalid } {
     }
 }
 
-/// Replay the worker log without access to provider truth.
-pub fn prepare(r: Request) -> Cut fails { Invalid } {
+/// Replay once, without constructing the exponential set of provider states.
+priv fn frame(r: Request) -> Cut fails { Invalid } {
     validate(r)?
     let rules: Vec<Rule> = []
     let old = graph(r, r.old, mut rules)?
@@ -121,14 +121,20 @@ pub fn prepare(r: Request) -> Cut fails { Invalid } {
         c.gates[i] |= old.gates[i]
     }
     replay_history(mut c, old)?
-    if count(c.uncertain) > 6 { fail invalid("at most six unresolved sends per cut") }
     for p in r.probes {
         let mask = mask_of(r, p.keys)?
         if !includes(old.present, mask) { fail invalid("probe outside old workflow") }
         c.sensors.push(mask)
     }
+    c
+}
+
+priv fn needs_factors(c: Cut) -> bool { count(c.uncertain) > 6 || c.sensors.len() > 12 }
+
+priv fn enumerate(mut c: Cut) {
+    c.worlds.clear()
     c.worlds.push(c.done)
-    for i in 0..n {
+    for i in 0..c.source.contracts.len() {
         if (c.uncertain & bit(i)) == 0 { continue }
         let size = c.worlds.len()
         for j in 0..size {
@@ -136,5 +142,20 @@ pub fn prepare(r: Request) -> Cut fails { Invalid } {
             c.worlds.push(added)
         }
     }
+}
+
+/// Exhaustive whole-cut analysis. The staged API additionally accepts larger
+/// cuts that decompose into independent finite problems.
+pub fn prepare(r: Request) -> Cut fails { Invalid } {
+    let c = frame(r)?
+    if needs_factors(c) { fail invalid("whole-tree limit: six unresolved sends or 12 probes. Use fanout, assess and stage") }
+    enumerate(mut c)
+    c
+}
+
+priv fn planning_cut(r: Request) -> Cut fails { Invalid } {
+    let c = frame(r)?
+    if needs_factors(c) { let _ = factors(c)? }
+    else { enumerate(mut c) }
     c
 }

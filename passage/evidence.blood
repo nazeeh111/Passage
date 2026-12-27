@@ -1,0 +1,186 @@
+namespace passage
+
+/// Only yes/no restricts possible histories. An unavailable probe contributes
+/// no information about the provider and cannot be chosen for the next read.
+@derive(Eq, std.Json)
+pub struct Reading {
+    pub probe: str
+    pub result: str
+    pub evidence: str
+}
+
+@derive(Eq, std.Json)
+pub struct Snapshot {
+    pub run: str
+    pub epoch: u64
+    pub request: str
+    pub seal: str
+    pub readings: Vec<Reading>
+}
+
+@derive(Eq, std.Json)
+pub struct Assessment {
+    pub action: str
+    pub next_probe: str
+    pub parallel_probes: Vec<str> = []
+    pub possible: u64
+    pub transferable: u64
+    pub worst_additional_cost: u64
+    pub cost_attempted: u64
+    pub unavailable: Vec<str>
+    pub support: Vec<str>
+    pub support_cost: u64
+    pub confirmed: Vec<str>
+    pub pending: Vec<str>
+    pub unresolved: Vec<str>
+    pub ensure: Vec<str>
+    pub missing_gates: Vec<Rule>
+    pub next_keys: Vec<str>
+    pub need_receipts: Vec<str>
+    pub reason: str
+}
+
+pub fn snapshot(r: Request) -> Snapshot {
+    Snapshot { run: r.run.clone(), epoch: r.epoch, request: request_id(r), seal: "", readings: [] }
+}
+
+priv fn probe_id(r: Request, name: str) -> u64 fails { Invalid } {
+    for q in 0..r.probes.len() {
+        if r.probes[q].name == name { return q }
+    }
+    fail invalid("unknown probe for ${r.run}")
+}
+
+@derive(Copy)
+priv struct EvidenceBits {
+    priv known: u64
+    priv positive: u64
+    priv down: u64
+}
+
+priv fn facts(c: Cut, snapshot: Snapshot) -> EvidenceBits fails { Invalid } {
+    let r = c.source
+    if snapshot.run != r.run || snapshot.epoch != r.epoch || snapshot.request != request_id(r) {
+        fail invalid("observation belongs to another run, generation or request")
+    }
+    if snapshot.seal.is_empty() {
+        if !snapshot.readings.is_empty() { fail invalid("cannot use observations before a seal") }
+    } else if !token(snapshot.seal) { fail invalid("invalid seal reference") }
+    let bits = EvidenceBits { known: 0, positive: 0, down: 0 }
+    for answer in snapshot.readings {
+        let q = probe_id(r, answer.probe)?
+        let mask = bit(q)
+        if !token(answer.evidence) || ((bits.known | bits.down) & mask) != 0 {
+            fail invalid("missing reference or repeated answer for ${answer.probe}")
+        }
+        if answer.result == "unknown" { bits.down |= mask }
+        else if answer.result == "yes" || answer.result == "no" {
+            bits.known |= mask
+            if answer.result == "yes" { bits.positive |= mask }
+        } else { fail invalid("expected yes, no or unknown") }
+    }
+    bits
+}
+
+priv fn restrict_worlds(c: Cut, bits: EvidenceBits) -> Cut fails { Invalid } {
+    let narrowed = c.clone()
+    narrowed.worlds.clear()
+    for w in c.worlds {
+        if (signature(c, w) & bits.known) == bits.positive { narrowed.worlds.push(w) }
+    }
+    if narrowed.worlds.is_empty() { fail invalid("sealed observations contradict each other or confirmed history") }
+    for q in 0..c.sensors.len() {
+        // Making the test constant removes it without changing query numbers.
+        if (bits.down & bit(q)) != 0 { narrowed.sensors[q] = 0 }
+    }
+    narrowed
+}
+
+/// Find the cheapest subset of supplied positive AND negative observations
+/// that implies the entire posterior. Preserve all known facts, including
+/// correlations that happen not to change the immediate transfer.
+priv fn minimal_support(c: Cut, bits: EvidenceBits) -> u64 {
+    let differences: Set<u64> = []
+    for w in c.worlds {
+        let changed = (signature(c, w) ^ bits.positive) & bits.known
+        if changed != 0 { let _ = differences.insert(changed) }
+    }
+    let best = bits.known
+    let cost = price(c, best)
+    let set = bits.known
+    while set != 0 {
+        set = (set - 1) & bits.known
+        let candidate = price(c, set)
+        if candidate > cost || (candidate == cost && count(set) > count(best)) { continue }
+        let sufficient = for diff in differences.items_view() {
+            if (set & diff) == 0 { break false }
+        } else { true }
+        if sufficient {
+            best = set
+            cost = candidate
+        }
+    }
+    best
+}
+
+priv fn required_gates(c: Cut, pending: u64) -> Vec<Rule> {
+    let gates: u64 = 0
+    for i in 0..c.gates.len() {
+        if (pending & bit(i)) != 0 { gates |= c.gates[i] }
+    }
+    let result: Vec<Rule> = []
+    for j in 0..c.rules.len() {
+        if (gates & bit(j)) != 0 && (c.granted & bit(j)) == 0 { result.push(c.rules[j].clone()) }
+    }
+    result
+}
+
+priv fn verdict(c: Cut, snapshot: Snapshot, bits: EvidenceBits) -> Assessment fails { Invalid } {
+    let current = restrict_worlds(c, bits)?
+    let partitioned = partition(current)
+    let root = universe(current.worlds.len())
+    let memo: Map<u64, Choice> = []
+    let choice = solve(current, partitioned, root, mut memo)?
+    let residual = transfer(current, root)
+    let support = minimal_support(c, bits)
+    let pending = c.all ^ residual.adopt
+    let row = Assessment {
+        action: "seal", next_probe: "", possible: current.worlds.len()
+        transferable: partitioned.migratable, worst_additional_cost: choice.cost
+        cost_attempted: price(c, bits.known | bits.down), unavailable: names_for(c, bits.down)
+        support: names_for(c, support), support_cost: price(c, support)
+        confirmed: receipt_names(c, residual.adopt), pending: receipt_names(c, pending)
+        unresolved: receipt_names(c, residual.ensure), ensure: [], missing_gates: required_gates(c, pending)
+        next_keys: [], need_receipts: [], reason: ""
+    }
+    if choice.queries > 0 {
+        row.next_probe = c.source.probes[choice.split].name.clone()
+        row.parallel_probes.push(row.next_probe.clone())
+        if !snapshot.seal.is_empty() { row.action = "ask" }
+    } else if partitioned.migratable == 0 {
+        let why: u64 = 0
+        for reason in partitioned.rejected { why |= reason }
+        row.reason = reasons(why)
+        row.action = "review"
+        let remedy = advise(current)
+        if remedy.minimum_receipts > 0 { row.need_receipts = remedy.alternatives[0].clone() }
+    } else if !snapshot.seal.is_empty() {
+        row.action = "install"
+        row.ensure = receipt_names(c, residual.ensure)
+        for i in residual.order { row.next_keys.push(c.source.contracts[i].key.clone()) }
+    }
+    row
+}
+
+/// Replan only over unrefuted worlds, and never turn an outage into a no.
+/// Outcomes here are proposals. A handoff still needs a checked journal.
+pub fn assess(r: Request, snapshot: Snapshot) -> Assessment fails { Invalid } {
+    let c = planning_cut(r)?
+    evaluation(c, snapshot)?
+}
+
+priv fn evaluation(c: Cut, snapshot: Snapshot) -> Assessment fails { Invalid } {
+    let bits = facts(c, snapshot)?
+    if needs_factors(c) { return combine(c, snapshot, bits)? }
+    verdict(c, snapshot, bits)?
+}
