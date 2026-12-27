@@ -1,0 +1,9 @@
+{
+  "command": {
+    "run": "GPU-37", "epoch": 19, "revision": 0,
+    "action": "seal", "key": "", "provider": "",
+    "body": "", "rule": "", "probe": ""
+  },
+  "result": "sealed",
+  "evidence": "barrier-19"
+}

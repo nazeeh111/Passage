@@ -1,0 +1,177 @@
+namespace passage
+
+/// A logical effect key survives renames. The body is an immutable payload identity.
+@derive(Eq, std.Json)
+pub struct Step {
+    pub name: str
+    pub key: str
+    pub body: str
+    pub after: Vec<str> = []
+    pub gates: Vec<str> = []
+}
+
+@derive(Eq, std.Json)
+pub struct Workflow {
+    pub version: str
+    pub steps: Vec<Step>
+}
+
+/// single = a second acceptance duplicates work. keyed = durable submit-or-return.
+/// final = a fenced attempt can be inspected. opaque = no such recovery oracle.
+@derive(Eq, std.Json)
+pub struct Contract {
+    pub key: str
+    pub provider: str
+    pub body: str
+    pub mode: str
+    pub recovery: str
+}
+
+/// The value is a payload identity, receipt, approval rule or final absence token.
+@derive(Eq, std.Json)
+pub struct Event {
+    pub kind: str
+    pub key: str
+    pub value: str
+}
+
+/// A total, authoritative binary predicate over the sealed provider snapshot.
+@derive(Eq, std.Json)
+pub struct Probe {
+    pub name: str
+    pub keys: Vec<str>
+    pub threshold: u64
+    pub cost: u64
+}
+
+@derive(Eq, std.Json)
+pub struct Request {
+    pub run: str
+    pub epoch: u64
+    pub policy: str
+    pub old: Workflow
+    pub next: Workflow
+    pub contracts: Vec<Contract>
+    pub history: Vec<Event>
+    pub probes: Vec<Probe>
+}
+
+@derive(Eq, Show)
+pub struct Invalid { pub message: str }
+
+priv fn invalid(message: str) -> Invalid { Invalid { message: message.clone() } }
+
+/// All effect masks use contract order. World sets use a separate 64-bit index.
+priv fn bit(i: u64) -> u64 {
+    let unit: u64 = 1
+    unit << i
+}
+
+priv fn count(mask: u64) -> u64 {
+    let v = mask
+    let n: u64 = 0
+    while v != 0 {
+        v &= v - 1
+        n += 1
+    }
+    n
+}
+
+priv fn includes(set: u64, subset: u64) -> bool { (set & subset) == subset }
+
+priv fn token(s: str) -> bool {
+    if s.is_empty() || s.len() > 128 { return false }
+    for c in s.chars() {
+        if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') { continue }
+        if c != '-' && c != '_' && c != '.' && c != ':' && c != '/' { return false }
+    }
+    true
+}
+
+priv fn unique(names: Vec<str>, field: str) fails { Invalid } {
+    let seen: Set<str> = []
+    for name in names {
+        if !token(name) || !seen.insert(name.clone()) {
+            fail invalid("invalid or repeated $field '$name'")
+        }
+    }
+}
+
+priv fn index_of(r: Request, key: str) -> u64 fails { Invalid } {
+    for i in 0..r.contracts.len() {
+        if r.contracts[i].key == key { return i }
+    }
+    fail invalid("no contract for '$key'")
+}
+
+priv fn mask_of(r: Request, keys: Vec<str>) -> u64 fails { Invalid } {
+    unique(keys, "reference")?
+    let mask: u64 = 0
+    for key in keys { mask |= bit(index_of(r, key)?) }
+    mask
+}
+
+priv fn validate(r: Request) fails { Invalid } {
+    if !token(r.run) || r.epoch == 0 || r.epoch >= std.u64.MAX { fail invalid("invalid run or epoch") }
+    if !token(r.old.version) || !token(r.next.version) || r.old.version == r.next.version {
+        fail invalid("expected two distinct workflow versions")
+    }
+    if r.policy != "prospective" && r.policy != "strict" { fail invalid("unknown approval policy") }
+    if r.contracts.is_empty() || r.contracts.len() > 32 || r.history.len() > 4096 || r.probes.len() > 12 {
+        fail invalid("bounds: 1..32 contracts, 4096 events, 12 probes")
+    }
+    let keys: Vec<str> = []
+    for c in r.contracts {
+        keys.push(c.key.clone())
+        if !token(c.provider) || !token(c.body) { fail invalid("invalid provider or body for ${c.key}") }
+        if c.mode != "single" && c.mode != "keyed" { fail invalid("unknown submit contract for ${c.key}") }
+        if c.recovery != "final" && c.recovery != "opaque" { fail invalid("unknown recovery contract for ${c.key}") }
+    }
+    unique(keys, "contract key")?
+    let names: Vec<str> = []
+    for p in r.probes {
+        names.push(p.name.clone())
+        if p.threshold == 0 || p.threshold > p.keys.len() || p.cost == 0 || p.cost > 1000000 {
+            fail invalid("invalid threshold or cost for ${p.name}")
+        }
+    }
+    unique(names, "probe name")?
+}
+
+/// A checked, replayed migration cut. Private fields prevent unvalidated construction.
+pub struct Cut {
+    priv source: Request
+    priv all: u64
+    priv old: u64
+    priv target: u64
+    priv done: u64
+    priv uncertain: u64
+    priv incompatible: u64
+    priv deps: Vec<u64>
+    priv gates: Vec<u64>
+    priv granted: u64
+    priv rules: Vec<Rule>
+    priv sensors: Vec<u64>
+    priv worlds: Vec<u64>
+}
+
+@derive(Eq, std.Json)
+pub struct Rule { pub key: str, pub gate: str }
+
+pub fn Cut.request(c: Cut) -> view Request { c.source }
+pub fn Cut.completed(c: Cut) -> u64 { c.done }
+pub fn Cut.unknown(c: Cut) -> u64 { c.uncertain }
+pub fn Cut.worlds(c: Cut) -> [u64] { c.worlds.view_of() }
+pub fn Cut.obligations(c: Cut) -> u64 { c.all }
+pub fn Cut.retained(c: Cut) -> u64 { c.old & (c.all ^ c.target) }
+pub fn Cut.rules(c: Cut) -> [Rule] { c.rules.view_of() }
+pub fn Cut.approvals(c: Cut) -> u64 { c.granted }
+
+pub fn Cut.describe(c: Cut, mask: u64) -> str {
+    let keys: Vec<str> = []
+    for i in 0..c.source.contracts.len() {
+        if (mask & bit(i)) != 0 { keys.push(c.source.contracts[i].key.clone()) }
+    }
+    if keys.is_empty() { return "-" }
+    std.text.join(keys, ",")
+}

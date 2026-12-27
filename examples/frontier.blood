@@ -1,0 +1,30 @@
+namespace examples
+
+/// All 64 independent receipt patterns require different residuals. The
+/// entropy bound is six binary questions on the longest path.
+pub fn frontier() -> passage.Request {
+    let steps: Vec<passage.Step> = []
+    let contracts: Vec<passage.Contract> = []
+    let log: Vec<passage.Event> = []
+    let probes: Vec<passage.Probe> = []
+    let keys: Vec<str> = []
+    for i in 0..6 {
+        let key = "shard-$i"
+        let body = "train-$i"
+        keys.push(key.clone())
+        steps.push(passage.Step { name: key.clone(), key: key.clone(), body: body.clone() })
+        contracts.push(passage.Contract {
+            key: key.clone(), body: body.clone(), provider: "cluster", mode: "single", recovery: "final"
+        })
+        log.push(passage.Event { kind: "send", key: key.clone(), value: body })
+        probes.push(passage.Probe { name: "status-$i", keys: [key], threshold: 1, cost: 1 })
+    }
+    probes.push(passage.Probe { name: "any", keys: keys.clone(), threshold: 1, cost: 1 })
+    probes.push(passage.Probe { name: "all", keys, threshold: 6, cost: 1 })
+    passage.Request {
+        run: "six-shards", epoch: 7, policy: "strict"
+        old: passage.Workflow { version: "batch-v1", steps: steps.clone() }
+        next: passage.Workflow { version: "batch-v2", steps }
+        contracts, history: log, probes
+    }
+}

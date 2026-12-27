@@ -1,0 +1,4 @@
+namespace passage
+
+/// Stable wire language version for portable migration programs.
+pub fn version() -> str { "passage/1" }

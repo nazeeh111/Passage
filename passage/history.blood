@@ -1,0 +1,140 @@
+namespace passage
+
+priv struct Graph {
+    priv present: u64
+    priv deps: Vec<u64>
+    priv gates: Vec<u64>
+}
+
+priv fn rule_id(mut rules: Vec<Rule>, key: str, gate: str) -> u64 fails { Invalid } {
+    for i in 0..rules.len() {
+        if rules[i].key == key && rules[i].gate == gate { return bit(i) }
+    }
+    if rules.len() >= 63 { fail invalid("at most 63 scoped approval rules") }
+    rules.push(Rule { key: key.clone(), gate: gate.clone() })
+    bit(rules.len() - 1)
+}
+
+/// Stable topological order. A completed predecessor is a fact at the cut.
+priv fn schedule(deps: Vec<u64>, active: u64, done: u64) -> Vec<u64> {
+    let order: Vec<u64> = []
+    let closed = done
+    while !includes(closed, active) {
+        let prior = closed
+        for i in 0..deps.len() {
+            if (active & bit(i)) != 0 && (closed & bit(i)) == 0 && includes(closed, deps[i]) {
+                closed |= bit(i)
+                order.push(i)
+            }
+        }
+        if closed == prior { break }
+    }
+    order
+}
+
+priv fn graph(r: Request, w: Workflow, mut rules: Vec<Rule>) -> Graph fails { Invalid } {
+    let n = r.contracts.len()
+    let g = Graph { present: 0, deps: Vec.filled<u64>(n, 0), gates: Vec.filled<u64>(n, 0) }
+    let names: Vec<str> = []
+    for s in w.steps {
+        names.push(s.name.clone())
+        let i = index_of(r, s.key)?
+        if (g.present & bit(i)) != 0 { fail invalid("repeated effect ${s.key} in ${w.version}") }
+        if s.body != r.contracts[i].body { fail invalid("body changed under stable key ${s.key}") }
+        g.present |= bit(i)
+        g.deps[i] = mask_of(r, s.after)?
+        unique(s.gates, "gate")?
+        for gate in s.gates { g.gates[i] |= rule_id(mut rules, s.key, gate)? }
+    }
+    unique(names, "step name")?
+    for mask in g.deps {
+        if !includes(g.present, mask) { fail invalid("dependency outside ${w.version}") }
+    }
+    if schedule(g.deps, g.present, 0).len() != w.steps.len() { fail invalid("cycle in ${w.version}") }
+    g
+}
+
+priv fn replay_history(mut c: Cut, old: Graph) fails { Invalid } {
+    let receipts: Set<str> = []
+    for pos in 0..c.source.history.len() {
+        let event = c.source.history[pos]
+        let key = event.key
+        let i = index_of(c.source, key)?
+        let flag = bit(i)
+        let why = "event $pos (${event.kind} $key)"
+        if (old.present & flag) == 0 || !token(event.value) { fail invalid("$why: bad key or value") }
+        if event.kind == "grant" || event.kind == "revoke" {
+            let rule: u64 = 0
+            for j in 0..c.rules.len() {
+                if c.rules[j].key == key && c.rules[j].gate == event.value { rule = bit(j) }
+            }
+            if (old.gates[i] & rule) == 0 { fail invalid("$why: undeclared old rule") }
+            if event.kind == "grant" { c.granted |= rule }
+            else {
+                if (c.granted & rule) == 0 { fail invalid("$why: no live grant") }
+                c.granted ^= rule
+            }
+            continue
+        }
+        if event.kind == "send" {
+            if ((c.done | c.uncertain) & flag) != 0 || event.value != c.source.contracts[i].body {
+                fail invalid("$why: concurrent, repeated or unbound send")
+            }
+            if !includes(c.done, old.deps[i]) || !includes(c.granted, old.gates[i]) {
+                fail invalid("$why: dependency or approval missing")
+            }
+            c.uncertain |= flag
+            // Check historical compliance at send time, before any later approvals.
+            if !includes(c.done, c.deps[i]) || !includes(c.granted, c.gates[i]) { c.incompatible |= flag }
+            continue
+        }
+        if (c.uncertain & flag) == 0 { fail invalid("$why: expected an open send") }
+        if event.kind == "ack" {
+            if !receipts.insert(event.value.clone()) { fail invalid("$why: reused receipt") }
+            c.done |= flag
+            c.uncertain ^= flag
+        } else if event.kind == "absent" {
+            if c.source.contracts[i].recovery != "final" { fail invalid("$why: no final absence contract") }
+            c.uncertain ^= flag
+            if (c.incompatible & flag) != 0 { c.incompatible ^= flag }
+        } else if event.kind != "timeout" { fail invalid("$why: unknown event") }
+    }
+}
+
+/// Replay the worker log without access to provider truth.
+pub fn prepare(r: Request) -> Cut fails { Invalid } {
+    validate(r)?
+    let rules: Vec<Rule> = []
+    let old = graph(r, r.old, mut rules)?
+    let next = graph(r, r.next, mut rules)?
+    let n = r.contracts.len()
+    let union = old.present | next.present
+    if count(union) != n { fail invalid("unused effect contract") }
+    let c = Cut {
+        source: r.clone(), all: union, old: old.present, target: next.present
+        done: 0, uncertain: 0, incompatible: 0
+        deps: next.deps.clone(), gates: next.gates.clone(), granted: 0, rules
+        sensors: [], worlds: []
+    }
+    for i in 0..n {
+        c.deps[i] |= old.deps[i]
+        c.gates[i] |= old.gates[i]
+    }
+    replay_history(mut c, old)?
+    if count(c.uncertain) > 6 { fail invalid("at most six unresolved sends per cut") }
+    for p in r.probes {
+        let mask = mask_of(r, p.keys)?
+        if !includes(old.present, mask) { fail invalid("probe outside old workflow") }
+        c.sensors.push(mask)
+    }
+    c.worlds.push(c.done)
+    for i in 0..n {
+        if (c.uncertain & bit(i)) == 0 { continue }
+        let size = c.worlds.len()
+        for j in 0..size {
+            let added = c.worlds[j] | bit(i)
+            c.worlds.push(added)
+        }
+    }
+    c
+}

@@ -1,0 +1,69 @@
+namespace passage
+
+/// A provider's externally validated decision about one old send. This API is
+/// for pre-transfer ambiguity only. It cannot undo approvals or issue effects.
+@derive(Eq, std.Json)
+pub struct Finding {
+    pub run: str
+    pub epoch: u64
+    pub seal: str
+    pub key: str
+    pub body: str
+    pub provider: str
+    pub result: str
+    pub evidence: str
+}
+
+/// Construct a candidate for a new cut. Keep the original journal intact.
+/// Reject claims that contradict *any* probe already answered on this seal.
+/// The host must persist the new source, close the old lease, and seal again.
+pub fn reconcile(r: Request, j: Journal, findings: Vec<Finding>) -> Request fails { Invalid } {
+    let s = reconstruct(r, j)?
+    if s.state.moved || !(s.state.stop is .Evidence | .Inconclusive) || findings.is_empty() {
+        fail invalid("expected an unresolved pre-transfer evidence hold")
+    }
+    let c = s.bridge.cut
+    let seal = ""
+    let candidates = universe(c.worlds.len())
+    for rec in j.records {
+        if rec.result == "sealed" { seal = rec.evidence.clone() }
+        if rec.result != "yes" && rec.result != "no" { continue }
+        for q in 0..r.probes.len() {
+            if r.probes[q].name != rec.command.probe { continue }
+            for k in 0..c.worlds.len() {
+                if outcome(c, c.worlds[k], q) != (rec.result == "yes") {
+                    candidates &= std.u64.MAX ^ bit(k)
+                }
+            }
+        }
+    }
+    let revised = r.clone()
+    let keys: Set<str> = []
+    let tokens: Set<str> = []
+    for f in findings {
+        let i = index_of(r, f.key)?
+        let contract = r.contracts[i]
+        if f.run != r.run || f.epoch != r.epoch || f.seal != seal || seal.is_empty()
+            || f.body != contract.body || f.provider != contract.provider {
+            fail invalid("finding does not bind this effect and seal")
+        }
+        if !token(f.evidence) || !tokens.insert(f.evidence.clone()) || !keys.insert(f.key.clone()) {
+            fail invalid("missing or reused reconciliation evidence")
+        }
+        if contract.recovery != "final" || (c.uncertain & bit(i)) == 0 {
+            fail invalid("finding needs an unresolved send with final recovery")
+        }
+        if f.result != "found" && f.result != "absent" { fail invalid("inconclusive finding") }
+        let present = f.result == "found"
+        for k in 0..c.worlds.len() {
+            if ((c.worlds[k] & bit(i)) != 0) != present { candidates &= std.u64.MAX ^ bit(k) }
+        }
+        let kind = if present { "ack" } else { "absent" }
+        revised.history.push(Event { kind, key: f.key.clone(), value: f.evidence.clone() })
+    }
+    if candidates == 0 { fail invalid("findings contradict sealed provider observations") }
+    if r.epoch >= std.u64.MAX - 1 { fail invalid("generation exhausted") }
+    revised.epoch += 1
+    let _ = compile(revised)?
+    revised
+}

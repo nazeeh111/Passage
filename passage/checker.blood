@@ -1,0 +1,184 @@
+namespace passage
+
+// Translation validation. No calls to the optimizer, its partitioner or scheduler.
+// Build the audit from complete worlds, then check the bytecode as a proof tree.
+priv struct Audit {
+    priv answers: Vec<u64>
+    priv reasons: Vec<u64>
+    priv migratable: u64
+}
+
+priv fn historical(c: Cut, world: u64) -> u64 {
+    let bad: u64 = 0
+    if c.source.policy == "strict" && (c.incompatible & world) != 0 { bad = HISTORY_POLICY }
+    // Remove sinks from the pending graph (the compiler removes sources).
+    let open = c.all ^ world
+    while open != 0 {
+        let incoming: u64 = 0
+        for i in 0..c.deps.len() {
+            if (open & bit(i)) != 0 { incoming |= c.deps[i] }
+        }
+        if (incoming & open) == open { return bad | ORDER_CYCLE }
+        open &= incoming
+    }
+    bad
+}
+
+priv fn incompatible_pair(c: Cut, a: u64, b: u64, left: u64, right: u64) -> bool {
+    if left != 0 || right != 0 { return (left == 0) != (right == 0) }
+    for i in 0..c.source.contracts.len() {
+        if ((a ^ b) & bit(i)) == 0 { continue }
+        if c.source.contracts[i].mode != "keyed" || !includes(a & b, c.deps[i]) || !includes(c.granted, c.gates[i]) {
+            return true
+        }
+    }
+    false
+}
+
+priv fn audit(c: Cut, p: Program) -> Audit fails { Invalid } {
+    let a = Audit { answers: [], reasons: [], migratable: 0 }
+    let individual: Vec<u64> = []
+    for w in c.worlds {
+        a.answers.push(signature(c, w))
+        individual.push(historical(c, w))
+    }
+    let required: Set<u64> = []
+    let n = c.worlds.len()
+    // One conflicting pair disqualifies its whole observation class, even
+    // peers compatible with each endpoint in isolation.
+    for i in 0..n {
+        for j in (i + 1)..n {
+            if a.answers[i] == a.answers[j] && incompatible_pair(c, c.worlds[i], c.worlds[j], individual[i], individual[j]) {
+                let _ = required.insert(a.answers[i])
+            }
+        }
+    }
+    for i in 0..n {
+        let bad = individual[i]
+        if required.contains(a.answers[i]) { bad |= AMBIGUOUS }
+        a.reasons.push(bad)
+        if bad == 0 { a.migratable += 1 }
+    }
+    if a.migratable != p.migratable || required.len() != p.conflicts.len() { fail invalid("incorrect coverage") }
+    for pair in p.conflicts {
+        if !required.remove(pair.answers) { fail invalid("unmatched conflict signature") }
+        let valid = false
+        for i in 0..n {
+            if a.answers[i] != pair.answers { continue }
+            for j in (i + 1)..n {
+                if a.answers[j] != pair.answers { continue }
+                if incompatible_pair(c, c.worlds[i], c.worlds[j], individual[i], individual[j]) {
+                    if count(c.worlds[i] ^ c.worlds[j]) < count(pair.left ^ pair.right) { fail invalid("nonminimal witness") }
+                    if c.worlds[i] == pair.left && c.worlds[j] == pair.right { valid = true }
+                }
+            }
+        }
+        if !valid { fail invalid("invalid indistinguishable pair") }
+    }
+    if p.fixed_set >= bit(c.sensors.len()) || price(c, p.fixed_set) != p.fixed_cost {
+        fail invalid("incorrect fixed evidence price")
+    }
+    for i in 0..n {
+        for j in (i + 1)..n {
+            if incompatible_pair(c, c.worlds[i], c.worlds[j], a.reasons[i], a.reasons[j])
+                && ((a.answers[i] ^ a.answers[j]) & p.fixed_set) == 0 {
+                fail invalid("fixed evidence misses a conflict")
+            }
+        }
+    }
+    a
+}
+
+priv fn check_transfer(c: Cut, ins: Instruction, group: u64) fails { Invalid } {
+    if ins.op != "transfer" || ins.query != 0 || ins.no != 0 || ins.yes != 0 || ins.reasons != 0 {
+        fail invalid("expected transfer")
+    }
+    let always = c.all
+    let sometimes: u64 = 0
+    for i in 0..c.worlds.len() {
+        if (group & bit(i)) == 0 { continue }
+        let w = c.worlds[i]
+        if !includes(w, ins.adopt) || !includes(ins.adopt | ins.ensure, w) {
+            fail invalid("transfer skips absent work or repeats an acceptance")
+        }
+        always &= w
+        sometimes |= w
+    }
+    if ins.adopt != always || ins.ensure != (sometimes ^ always) {
+        fail invalid("unjustified adoption or keyed retry")
+    }
+    for i in 0..c.deps.len() {
+        if (ins.ensure & bit(i)) == 0 { continue }
+        if c.source.contracts[i].mode != "keyed" || !includes(ins.adopt, c.deps[i]) || !includes(c.granted, c.gates[i]) {
+            fail invalid("keyed ensure lacks evidence for its prerequisites")
+        }
+    }
+    let seen = ins.adopt
+    for i in ins.order {
+        if i >= c.deps.len() || (seen & bit(i)) != 0 || !includes(seen, c.deps[i]) {
+            fail invalid("invalid residual order or repeated effect")
+        }
+        seen |= bit(i)
+    }
+    if seen != c.all { fail invalid("missing obligation") }
+}
+
+@derive(Copy)
+priv struct Span { priv end: u64, priv cost: u64 }
+
+priv fn inspect(c: Cut, p: Program, a: Audit, at: u64, group: u64) -> Span fails { Invalid } {
+    if at >= p.code.len() || group == 0 { fail invalid("empty branch or missing instruction") }
+    let ins = p.code[at]
+    if ins.op == "ask" {
+        let j = ins.query
+        if j >= c.sensors.len() || ins.no != at + 1 || ins != (Instruction { op: "ask", query: j, no: ins.no, yes: ins.yes }) {
+            fail invalid("invalid query encoding")
+        }
+        let yes: u64 = 0
+        for i in 0..a.answers.len() {
+            if (a.answers[i] & bit(j)) != 0 { yes |= group & bit(i) }
+        }
+        if yes == 0 || yes == group { fail invalid("query cannot split belief") }
+        let left = inspect(c, p, a, ins.no, group ^ yes)?
+        if ins.yes != left.end { fail invalid("noncontiguous or cyclic jump") }
+        let right = inspect(c, p, a, ins.yes, yes)?
+        return Span { end: right.end, cost: c.source.probes[j].cost + std.num.max(left.cost, right.cost) }
+    }
+    let must_hold: u64 = 0
+    let may_move = false
+    for i in 0..a.answers.len() {
+        if (group & bit(i)) == 0 { continue }
+        must_hold |= a.reasons[i]
+        if a.reasons[i] == 0 { may_move = true }
+    }
+    if must_hold != 0 {
+        if may_move || ins != (Instruction { op: "reconcile", reasons: must_hold }) {
+            fail invalid("incorrect quarantine boundary")
+        }
+    } else { check_transfer(c, ins, group)? }
+    Span { end: at + 1, cost: 0 }
+}
+
+priv fn certify(move c: Cut, move p: Program) -> Bridge fails { Invalid } {
+    if p.format != version() || p.source != c.source { fail invalid("program format or source mismatch") }
+    if p.code.len() > 2 * c.worlds.len() - 1 { fail invalid("oversized decision tree") }
+    let a = audit(c, p)?
+    let proof = inspect(c, p, a, 0, universe(c.worlds.len()))?
+    if proof.end != p.code.len() || proof.cost != p.worst_cost || proof.cost > p.fixed_cost {
+        fail invalid("unreachable code or wrong cost")
+    }
+    Bridge { cut: c, program: p }
+}
+
+/// Load only against a separately trusted request. This certifies safety and
+/// coverage, not global price optimality of an externally modified tree.
+pub fn load(r: Request, p: Program) -> Bridge fails { Invalid } {
+    certify(prepare(r)?, p.clone())?
+}
+
+/// Synthesize and independently check before returning an executable.
+pub fn compile(r: Request) -> Bridge fails { Invalid } {
+    let c = prepare(r)?
+    let p = synthesize(c)?
+    certify(move c, move p)?
+}

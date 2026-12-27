@@ -1,0 +1,13 @@
+namespace checks
+
+test "the emitted Blood module equals the portable program and rejects a changed cut" {
+    let r = examples.gpu()
+    let linked = passage_image.bind(r)?
+    let dynamic = passage.compile(r)?
+    assert linked.program() == dynamic.program()
+    provide { std.sys.SystemFs } {
+        assert std.sys.Fs.read_text("examples/gpu_image.blood")? == passage.emit(dynamic)
+    }
+    r.epoch += 1
+    assert (try passage_image.bind(r)).is_err()
+}

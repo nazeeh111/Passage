@@ -1,0 +1,15 @@
+namespace passage_cli
+
+test "report maps both provider outcomes and contains no active content" {
+    provide { std.sys.SystemFs } {
+        let r = read<passage.Request>("cases/gpu.json")?
+        let html = report(passage.compile(r)?)
+        assert html.contains("sealed-queue?")
+        assert html.contains("Transfer · 1")
+        assert html.contains("Transfer · 2")
+        assert html.contains("sealed-queue yes")
+        assert html.contains("budget-v2")
+        assert !html.contains("<script")
+        assert !html.contains(r"${")
+    }
+}

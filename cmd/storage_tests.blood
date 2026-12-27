@@ -1,0 +1,61 @@
+namespace passage_cli
+
+priv fn save<T: std.Json>(path: str, value: T) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic(path, std.json.encode(value))?
+}
+
+test "native journal restart between issue and acknowledgement inspects before retry" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.new()?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let plan = dir.join("gpu.program")?
+        let log = dir.join("journal")?
+        let response = dir.join("reply")?
+        let request = "cases/gpu.json"
+        let r = read<passage.Request>(request)?
+        let b = passage.compile(r)?
+        save(plan, b.program())?
+        let output = run(["open", request.clone(), plan.clone(), log.clone()])?
+        assert output.contains("seal")
+        let actions: Vec<str> = ["sealed", "no", "installed", "grant", "prepared"]
+        for i in 0..actions.len() {
+            let status = passage.decode<Status>(output)?
+            let reply = passage.Reply {
+                command: status.command.clone(), result: actions[i].clone(), evidence: "doc-$i"
+            }
+            save(response, reply)?
+            output = run(["record", request.clone(), log.clone(), response.clone()])?
+        }
+        assert passage.decode<Status>(output)?.command.action == "submit"
+        let first = std.sys.Fs.read_text(log)?
+        let replayed = try { let _ = run(["record", request.clone(), log.clone(), response.clone()])?; false } catch { passage.Invalid { .. } => true, _ => ? }
+        assert replayed
+        assert std.sys.Fs.read_text(log)? == first
+        let resumed = run(["resume", request.clone(), log.clone()])?
+        let inspection = passage.decode<Status>(resumed)?
+        assert inspection.command.action == "inspect"
+        assert inspection.command.key == "gpu"
+        assert run(["resume", request.clone(), log.clone()])? == resumed
+        let receipt = passage.Reply { command: inspection.command.clone(), result: "found", evidence: "job-37" }
+        save(response, receipt)?
+        let next = run(["record", request.clone(), log.clone(), response.clone()])?
+        assert passage.decode<Status>(next)?.command.key == "collect"
+        let previous = std.sys.Fs.read_text(log)?
+        let duplicate = try { let _ = run(["open", request.clone(), plan.clone(), log.clone()])?; false } catch { passage.Invalid { .. } => true, _ => ? }
+        assert duplicate
+        assert std.sys.Fs.read_text(log)? == previous
+    }
+}
+
+test "every checked-in counterexample replays through the CLI" {
+    provide { std.sys.SystemFs } {
+        let modes: Vec<str> = ["resend", "skip", "blind-retry", "no-fence", "bypass-gate"]
+        for mode in modes {
+            let file = "replays/$mode.json"
+            let trace = read<passage.Replay>(file)?
+            assert run(["replay", file])?.contains(trace.expected)
+            let regenerated = run(["counterexample", "cases/gpu.json", mode.clone()])?
+            assert passage.decode<passage.Replay>(regenerated)? == trace
+        }
+    }
+}

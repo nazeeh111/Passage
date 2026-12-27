@@ -1,0 +1,158 @@
+namespace passage
+
+/// The worker tree is an upper bound. A challenge is a lower bound on the
+/// price of any tree for a subset of possible worlds. For every cheaper
+/// splitting query it names the answer that preserves the lower bound.
+@derive(Copy, Eq, std.Json)
+pub struct Challenge {
+    pub belief: u64
+    pub lower: u64
+    pub left: u64
+    pub right: u64
+    pub choose_yes: u64
+}
+
+/// Children precede parents. Bit i of belief selects world i in Cut.worlds.
+/// left and right are actual effect masks from that set.
+@derive(Eq, std.Json)
+pub struct CostProof {
+    pub format: str
+    pub challenges: Vec<Challenge>
+}
+
+priv fn obstruction(c: Cut, p: Partition, group: u64, lower: u64) -> Challenge fails { Invalid } {
+    for i in 0..c.worlds.len() {
+        if (group & bit(i)) == 0 { continue }
+        let clash = p.conflicts_with[i] & group
+        for j in (i + 1)..c.worlds.len() {
+            if (clash & bit(j)) != 0 {
+                return Challenge {
+                    belief: group, lower, left: c.worlds[i], right: c.worlds[j], choose_yes: 0
+                }
+            }
+        }
+    }
+    fail invalid("positive price claimed without an obstruction")
+}
+
+priv fn refute(c: Cut, p: Partition, group: u64, memo: Map<u64, Choice>,
+    mut visited: Set<u64>, mut proof: CostProof) fails { Invalid } {
+    if !visited.insert(group) { return }
+    let .Some(ch) = memo.lookup(group) else { fail invalid("missing lower-bound subproblem") }
+    if ch.cost == 0 { return }
+    let claim = obstruction(c, p, group, ch.cost)?
+    for q in 0..c.sensors.len() {
+        let price = c.source.probes[q].cost
+        if price >= ch.cost { continue }
+        let positive = group & p.columns[q]
+        let negative = group ^ positive
+        if positive == 0 || negative == 0 { continue }
+        // Search considers no first. A pruned yes branch needs no memo entry
+        // if the no branch already certifies the necessary residual cost.
+        let choose_no = memo.lookup(negative) is .Some(v) && v.cost >= ch.cost - price
+        if choose_no { refute(c, p, negative, memo, mut visited, mut proof)? }
+        else {
+            claim.choose_yes |= bit(q)
+            refute(c, p, positive, memo, mut visited, mut proof)?
+        }
+    }
+    proof.challenges.push(claim)
+}
+
+/// Generate an optional proof outside the operational journal.
+pub fn prove_price(c: Cut) -> CostProof fails { Invalid } {
+    let root = universe(c.worlds.len())
+    let p = partition(c)
+    let memo: Map<u64, Choice> = []
+    let _ = solve(c, p, root, mut memo)?
+    let visited: Set<u64> = []
+    let proof = CostProof { format: "passage-cost/1", challenges: [] }
+    refute(c, p, root, memo, mut visited, mut proof)?
+    proof
+}
+
+priv fn member(c: Cut, item: u64, group: u64) -> u64 fails { Invalid } {
+    for i in 0..c.worlds.len() {
+        if c.worlds[i] == item && (group & bit(i)) != 0 { return i }
+    }
+    fail invalid("obstruction outside belief")
+}
+
+priv fn check_challenge(c: Cut, audit: Audit, claim: Challenge, proven: Map<u64, u64>,
+    mut used: Set<u64>) fails { Invalid } {
+    let group = claim.belief
+    if claim.lower == 0 || proven.contains(group) || !includes(universe(c.worlds.len()), group) {
+        fail invalid("invalid or repeated price challenge")
+    }
+    let i = member(c, claim.left, group)?
+    let j = member(c, claim.right, group)?
+    if !incompatible_pair(c, claim.left, claim.right, audit.reasons[i], audit.reasons[j]) {
+        fail invalid("price obstruction can share a terminal")
+    }
+    let relevant: u64 = 0
+    for q in 0..c.sensors.len() {
+        let price = c.source.probes[q].cost
+        if price >= claim.lower { continue }
+        let yes: u64 = 0
+        for w in 0..c.worlds.len() {
+            if (audit.answers[w] & bit(q)) != 0 { yes |= group & bit(w) }
+        }
+        if yes == 0 || yes == group { continue }
+        relevant |= bit(q)
+        let child = if (claim.choose_yes & bit(q)) != 0 { yes } else { group ^ yes }
+        let .Some(bound) = proven.lookup(child) else { fail invalid("missing cheaper-query challenge") }
+        if bound < claim.lower - price { fail invalid("insufficient child price bound") }
+        let _ = used.insert(child)
+    }
+    if !includes(relevant, claim.choose_yes) { fail invalid("irrelevant adversary choice") }
+}
+
+/// Check the static optimum by testing every cheaper subset. This does not
+/// use the compiler's hitting-set solver or its conflict matrix.
+priv fn check_fixed_minimum(b: Bridge, audit: Audit) fails { Invalid } {
+    let c = b.cut
+    for mask in 0..bit(c.sensors.len()) {
+        if price(c, mask) >= b.program.fixed_cost { continue }
+        let seen: Map<u64, Vec<u64>> = []
+        let collision = false
+        for i in 0..c.worlds.len() {
+            let answers = audit.answers[i] & mask
+            let prior = seen.lookup(answers) ?? []
+            for j in prior {
+                if incompatible_pair(c, c.worlds[i], c.worlds[j], audit.reasons[i], audit.reasons[j]) {
+                    collision = true
+                    break
+                }
+            }
+            if collision { break }
+            prior.push(i)
+            seen.insert(answers, prior)
+        }
+        if !collision { fail invalid("cheaper fixed evidence exists") }
+    }
+}
+
+/// Validate the lower-bound DAG in one forward pass. An upper bound was
+/// already established by checking the executable tree. No optimizer call.
+pub fn check_price(b: Bridge, proof: CostProof) fails { Invalid } {
+    if proof.format != "passage-cost/1" || proof.challenges.len() > 100000 {
+        fail invalid("unsupported or oversized cost proof")
+    }
+    let a = audit(b.cut, b.program)?
+    check_fixed_minimum(b, a)?
+    if b.program.worst_cost == 0 {
+        if !proof.challenges.is_empty() { fail invalid("extraneous zero-cost proof") }
+        return
+    }
+    let proven: Map<u64, u64> = []
+    let used: Set<u64> = []
+    for claim in proof.challenges {
+        check_challenge(b.cut, a, claim, proven, mut used)?
+        proven.insert(claim.belief, claim.lower)
+    }
+    let root = universe(b.cut.worlds.len())
+    let .Some(lower) = proven.lookup(root) else { fail invalid("missing root price bound") }
+    if lower != b.program.worst_cost || used.len() + 1 != proven.len() {
+        fail invalid("cost mismatch or disconnected proof")
+    }
+}

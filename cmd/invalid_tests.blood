@@ -1,0 +1,12 @@
+namespace passage_cli
+
+test "a duplicate JSON field at any depth cannot silently change an effect" {
+    provide { std.sys.SystemFs } {
+        let text = std.sys.Fs.read_text("cases/gpu.json")?
+        let changed = text.replace("\"mode\": \"single\"", "\"mode\": \"keyed\", \"mode\": \"single\"")
+        assert changed != text
+        assert (try passage.decode<passage.Request>(changed)).is_err()
+        let extra = text.replace("\"epoch\": 19", "\"epoch\": 19, \"epoch\": 19")
+        assert (try passage.decode<passage.Request>(extra)).is_err()
+    }
+}

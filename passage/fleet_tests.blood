@@ -1,0 +1,51 @@
+namespace passage
+
+priv fn installed(r: Request, answer: str) -> Journal fails { Invalid } {
+    let s = start(compile(r)?)
+    respond(mut s, "sealed")?
+    respond(mut s, answer)?
+    respond(mut s, "installed")?
+    s.journal()
+}
+
+test "one handoff does not drain a generation and open admission cannot drain" {
+    let a = observed()
+    let b = observed()
+    b.run = "another"
+    let first = installed(a, "yes")?
+    let second = installed(b, "no")?
+    let f = Fleet { barrier: "admission-closed", runs: [a, b] }
+    assert compile_fleet(f)?.programs.len() == 2
+    assert !drain(f, [first.clone()])?.may_retire
+    let journals: Vec<Journal> = [second, first.clone()]
+    let report = drain(f, journals)?
+    assert report.may_retire
+    assert report.unfinished.len() == 1
+    f.barrier = ""
+    assert !drain(f, journals)?.may_retire
+    f.runs[0].epoch += 1
+    assert (try drain(f, journals)).is_err()
+    assert (try drain(f, [first.clone(), first])).is_err()
+}
+
+test "an externally confirmed outcome can resolve a blind pre-transfer hold once" {
+    let r = gpu()
+    let s = start(compile(r)?)
+    respond(mut s, "sealed")?
+    assert s.state().stage() is .Reconcile
+    let finding = Finding {
+        run: "run-7", epoch: 4, seal: "token-0", key: "job7", body: "model-a"
+        provider: "gpu", result: "found", evidence: "final-100"
+    }
+    let revised = reconcile(r, s.journal(), [finding.clone()])?
+    assert revised.epoch == 5
+    assert prepare(revised)?.completed() == 1
+    assert compile(revised)?.program().migratable == 1
+    assert (try recover(revised, s.journal())).is_err()
+    finding.result = "absent"
+    let dropped = reconcile(r, s.journal(), [finding.clone()])?
+    assert prepare(dropped)?.unknown() == 0
+    assert compile(dropped)?.program().code[0].order.len() == 1
+    finding.seal = "obsolete"
+    assert (try reconcile(r, s.journal(), [finding])).is_err()
+}

@@ -1,0 +1,23 @@
+namespace examples
+
+test "two individually plausible absences cannot contradict a positive aggregate receipt" {
+    let r = sample("partial")?
+    let s = passage.start(passage.compile(r)?)
+    let seal = passage.Reply { command: s.command(), result: "sealed", evidence: "cut-3" }
+    s.record(seal)?
+    let answer = passage.Reply { command: s.command(), result: "yes", evidence: "any-3" }
+    s.record(answer)?
+    assert s.state().stage() is .Reconcile
+    let findings: Vec<passage.Finding> = []
+    for i in 0..2 {
+        let c = r.contracts[i]
+        findings.push(passage.Finding {
+            run: r.run.clone(), epoch: r.epoch, seal: "cut-3", provider: c.provider.clone()
+            key: c.key.clone(), body: c.body.clone(), result: "absent", evidence: "doc-$i"
+        })
+    }
+    assert (try passage.reconcile(r, s.journal(), findings)).is_err()
+    findings[0].result = "found"
+    let revised = passage.reconcile(r, s.journal(), findings)?
+    assert passage.prepare(revised)?.completed() == 1
+}

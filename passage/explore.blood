@@ -1,0 +1,135 @@
+namespace passage
+
+/// Replays bind the source, provider reality and external schedule to an
+/// expected observation. Another implementation can consume the same JSON.
+@derive(Eq, std.Json)
+pub struct Replay {
+    pub source: Request
+    pub strategy: str
+    pub accepted: u64
+    pub schedule: Vec<str>
+    pub expected: str
+}
+
+@derive(Eq, std.Json)
+pub struct Exploration {
+    pub states: u64
+    pub transitions: u64
+    pub completions: u64
+    pub holds: u64
+    pub recovery_checked: u64
+    pub counterexample: Option<Replay>
+}
+
+priv struct Arrival {
+    priv trial: Trial
+    priv parent: u64
+    priv cause: Fault
+}
+
+priv fn witness(x: Experiment, graph: Vec<Arrival>, at: u64, expected: str) -> Replay {
+    let reverse: Vec<str> = []
+    let i = at
+    while graph[i].parent != i {
+        reverse.push(graph[i].cause.name())
+        i = graph[i].parent
+    }
+    let schedule: Vec<str> = []
+    while !reverse.is_empty() {
+        let label = reverse.pop() ?? "invalid"
+        schedule.push(label)
+    }
+    Replay {
+        source: x.b.cut.source.clone(), strategy: x.mode.name(), accepted: graph[at].trial.before
+        schedule, expected: expected.clone()
+    }
+}
+
+/// Under eventual success, follow the unique Ok suffix from *every* reachable
+/// prefix. Memoizing all good suffixes makes this check linear in graph size.
+priv fn check_recovery(x: Experiment, graph: Vec<Arrival>, ids: Map<Trial, u64>) fails { Invalid } {
+    let color = Vec.filled<u64>(graph.len(), 0)
+    for root in 0..graph.len() {
+        let path: Vec<u64> = []
+        let id = root
+        while color[id] != 2 {
+            if color[id] == 1 { fail invalid("nonterminal success cycle") }
+            color[id] = 1
+            path.push(id)
+            let t = graph[id].trial
+            if t.worker.terminal() { break }
+            let next = x.step(t, .Ok)?
+            let .Some(child) = ids.lookup(next) else { fail invalid("incomplete state space") }
+            id = child
+        }
+        for i in path { color[i] = 2 }
+    }
+}
+
+/// Multi-source BFS. Terminal nodes have no outgoing actions. Bounds are
+/// explicit errors, never passes. Failures carry a shortest event sequence.
+pub fn explore(x: Experiment, limit: u64) -> Exploration fails { Invalid } {
+    let graph: Vec<Arrival> = []
+    let ids: Map<Trial, u64> = []
+    let report = Exploration {
+        states: 0, transitions: 0, completions: 0, holds: 0, recovery_checked: 0, counterexample: .None
+    }
+    for w in x.b.cut.worlds {
+        let t = x.begin(w)?
+        let root = graph.len()
+        ids.insert(t.clone(), root)
+        graph.push(Arrival { trial: t, parent: root, cause: .Ok })
+    }
+    if graph.len() > limit { fail invalid("exploration budget exhausted") }
+    let actions = faults()
+    let at: u64 = 0
+    while at < graph.len() {
+        let t = graph[at].trial
+        report.states += 1
+        let issue = x.violation(t)
+        if issue != "" {
+            report.counterexample = .Some(witness(x, graph, at, issue))
+            return report
+        }
+        if t.worker.phase is .Complete { report.completions += 1 }
+        if t.worker.phase is .Reconcile { report.holds += 1 }
+        for f in actions {
+            if !x.enabled(t, f) { continue }
+            let next = x.step(t, f)?
+            report.transitions += 1
+            if ids.contains(next) { continue }
+            if graph.len() >= limit { fail invalid("exploration budget exhausted") }
+            ids.insert(next.clone(), graph.len())
+            graph.push(Arrival { trial: next, parent: at, cause: f })
+        }
+        at += 1
+    }
+    check_recovery(x, graph, ids)?
+    report.recovery_checked = graph.len()
+    report
+}
+
+pub fn Experiment.verdict(x: Experiment, t: Trial) -> str {
+    let v = x.violation(t)
+    if v != "" { return v }
+    if t.worker.phase is .Complete { return "complete" }
+    if t.worker.phase is .Reconcile { return "reconcile" }
+    "open"
+}
+
+pub fn replay(r: Replay) -> str fails { Invalid } {
+    let x = experiment(r.source, strategy(r.strategy)?)?
+    let t = x.begin(r.accepted)?
+    let text = "run ${r.source.run} / ${r.strategy} / accepted=[${x.b.cut.describe(t.truth)}]\n"
+    for i in 0..r.schedule.len() {
+        let f = fault(r.schedule[i])?
+        if !x.enabled(t, f) { fail invalid("disabled action $i: ${r.schedule[i]}") }
+        let n = x.step(t, f)?
+        text.push("$i  ${x.action(t)}  ${f.name()} -> ${x.response(t, f)}  provider=[${x.b.cut.describe(n.truth)}]  worker=[${x.b.cut.describe(n.worker.done)}]\n")
+        t = n
+    }
+    let result = x.verdict(t)
+    if result != r.expected { fail invalid("replay drift: expected ${r.expected}, observed $result") }
+    text.push("verdict $result  retired=${x.retired(t)}\n")
+    text
+}

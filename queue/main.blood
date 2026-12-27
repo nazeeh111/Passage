@@ -1,0 +1,93 @@
+namespace queue_demo
+
+priv fn prepare_queue(r: passage.Request, world: u64) -> Queue fails { passage.Invalid } {
+    let c = passage.prepare(r)?
+    let possible = false
+    for w in c.worlds() { if w == world { possible = true } }
+    if !possible { fail error("provider state contradicts the old history") }
+    let q = Queue { run: r.run.clone(), epoch: r.epoch - 1, receipts: [], calls: 0 }
+    // Allocate all known receipts first so a later history entry cannot
+    // collide with the canonical name of a synthesized provider row.
+    for e in r.history {
+        if e.kind != "ack" { continue }
+        for contract in r.contracts {
+            if e.key == contract.key {
+                q.receipts.push(Receipt { key: e.key.clone(), body: contract.body.clone(), token: e.value.clone() })
+            }
+        }
+    }
+    let flag: u64 = 1
+    for contract in r.contracts {
+        if ((world ^ c.completed()) & flag) != 0 {
+            let token = reference(q, q.receipts.len())
+            q.receipts.push(Receipt { key: contract.key.clone(), body: contract.body.clone(), token })
+        }
+        flag <<= 1
+    }
+    q
+}
+
+priv fn seed(r: passage.Request, world: u64, dir: str)
+    needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    let provider = std.path.join(dir, "queue.json")
+    let journal = std.path.join(dir, "worker.json")
+    let q = prepare_queue(r, world)?
+    let session = passage.start(passage.compile(r)?)
+    std.sys.Fs.make_dir_all(dir)?
+    let lock = std.sys.Fs.lock_path(journal)?
+    defer std.sys.Fs.Lock.release(move lock)
+    if std.sys.Fs.exists(journal)? || std.sys.Fs.exists(provider)? { fail error("run already exists") }
+    write(provider, q)?
+    write(journal, session.journal())?
+}
+
+priv fn execute(r: passage.Request, dir: str, auth: Authorization, interrupt: bool) -> str
+    needs { std.sys.Fs } fails { std.sys.IoError, passage.Invalid } {
+    let provider = std.path.join(dir, "queue.json")
+    let journal = std.path.join(dir, "worker.json")
+    let lock = std.sys.Fs.lock_path(journal)?
+    defer std.sys.Fs.Lock.release(move lock)
+    let log = read<passage.Journal>(journal)?
+    let session = passage.recover(r, log)?
+    let text = ""
+    provide { LocalQueue(provider.clone(), auth.clone(), interrupt), Checkpoint(journal.clone()) } {
+        while !session.state().terminal() {
+            if session.revision() > 1024 { fail error("rehearsal budget exhausted") }
+            let command = session.command()
+            text.push("${command.revision}  ${command.action} ${command.key}\n")
+            passage.tick(mut session)?
+        }
+    }
+    let q = read<Queue>(provider)?
+    text.push("${session.command().action}  queue calls=${q.calls}  receipts=${q.receipts.len()}  retired=${session.state().retired()}\n")
+    text
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    try {
+        if args.len() != 4 {
+            fail error("use seed REQUEST DIR MASK or interrupt|finish REQUEST DIR GRANTS")
+        }
+        let r = read<passage.Request>(args[1])?
+        if args[0] == "seed" {
+            let mask = std.num.parse_u64(args[3]) catch { _ => fail error("invalid mask") }
+            seed(r, mask, args[2])?
+            std.sys.Stdio.write_out("initialized ${r.run} at mask $mask\n")?
+        } else if args[0] == "interrupt" || args[0] == "finish" {
+            let auth = read<Authorization>(args[3])?
+            let output = execute(r, args[2], auth, args[0] == "interrupt")?
+            std.sys.Stdio.write_out(output)?
+        } else { fail error("expected seed, interrupt or finish") }
+        0
+    } catch {
+        passage.Invalid { message } => {
+            std.sys.Stdio.eprintln("queue: $message")
+            if message == "interrupted after queue commit" { 75 } else { 2 }
+        }
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("queue: $path ($kind)")
+            1
+        }
+    }
+}

@@ -1,0 +1,155 @@
+namespace passage
+
+priv fn event(kind: str, value: str) -> Event {
+    Event { kind: kind.clone(), key: "job7", value: value.clone() }
+}
+
+test "reject invalid histories before constructing a possibility set" {
+    let r = gpu()
+    r.history = [event("ack", "r")]
+    assert (try prepare(r)).is_err()
+    r.history = [event("send", "other-payload")]
+    assert (try prepare(r)).is_err()
+    r.history = [event("send", "model-a"), event("send", "model-a")]
+    assert (try prepare(r)).is_err()
+    r.history = [event("send", "model-a"), event("ack", "r"), event("timeout", "late")]
+    assert (try prepare(r)).is_err()
+    r.history = [event("send", "model-a"), event("absent", "final"), event("send", "model-a")]
+    assert prepare(r)?.unknown() == 1
+    r.contracts[0].recovery = "opaque"
+    assert (try prepare(r)).is_err()
+}
+
+test "keys survive renaming but never payload replacement or reuse" {
+    let r = gpu()
+    r.next.steps[0].name = "renamed"
+    let _ = compile(r)?
+    r.next.steps[0].body = "model-b"
+    assert (try compile(r)).is_err()
+    r = gpu()
+    r.contracts.push(Contract { key: "job7", provider: "other", body: "model-a", mode: "keyed", recovery: "final" })
+    assert (try compile(r)).is_err()
+    r = observed()
+    r.probes[0].keys.push("job7")
+    assert (try compile(r)).is_err()
+    r = observed()
+    r.probes[0].threshold = 0
+    assert (try compile(r)).is_err()
+    r = observed()
+    r.probes[0].cost = std.u64.MAX
+    assert (try compile(r)).is_err()
+}
+
+test "revoke before send fails, revoke after send gates any new attempt" {
+    let r = observed()
+    r.old.steps[0].gates = ["owner"]
+    r.history = [event("grant", "owner"), event("revoke", "owner"), event("send", "model-a")]
+    assert (try compile(r)).is_err()
+    r.history = [event("grant", "owner"), event("send", "model-a"), event("revoke", "owner")]
+    let s = start(compile(r)?)
+    respond(mut s, "sealed")?
+    respond(mut s, "no")?
+    respond(mut s, "installed")?
+    assert s.command().rule == "owner"
+    respond(mut s, "deny")?
+    assert s.state().stage() is .Reconcile
+    assert s.state().retired()
+    assert s.state().completed() == 0
+}
+
+test "strict policy cannot be satisfied by a later grant or a backfilled predecessor" {
+    let r = gpu()
+    r.history.push(event("ack", "r1"))
+    r.next.steps[0].gates.push("owner-v2")
+    r.policy = "strict"
+    let p = compile(r)?
+    assert p.program().migratable == 0
+    assert p.program().code[0].reasons == HISTORY_POLICY
+    r.history.push(event("grant", "owner-v2"))
+    assert (try compile(r)).is_err()
+}
+
+test "a cycle introduced only by union holds the residual, not an already closed prefix" {
+    let r = gpu()
+    r.contracts.push(Contract { key: "check", provider: "gpu", body: "check-a", mode: "single", recovery: "opaque" })
+    r.old.steps.push(Step { name: "review", key: "check", body: "check-a", after: ["job7"] })
+    r.next.steps.push(Step { name: "review", key: "check", body: "check-a" })
+    r.next.steps[0].after.push("check")
+    r.history.clear()
+    let b = compile(r)?
+    assert b.program().code[0].reasons == ORDER_CYCLE
+    r.history = [event("send", "model-a"), event("ack", "a1")]
+    let closed = compile(r)?
+    assert closed.program().code[0].op == "transfer"
+    assert closed.program().code[0].order[0] == 1
+    r.policy = "strict"
+    assert compile(r)?.program().migratable == 0
+    r.old.steps[0].after.push("check")
+    assert (try compile(r)).is_err()
+}
+
+test "a changed approval cannot be bypassed by a keyed retry" {
+    let r = gpu()
+    r.contracts[0].mode = "keyed"
+    r.next.steps[0].gates = ["finance"]
+    assert compile(r)?.program().migratable == 0
+    r.probes.push(Probe { name: "current", keys: ["job7"], threshold: 1, cost: 2 })
+    let s = start(compile(r)?)
+    respond(mut s, "sealed")?
+    respond(mut s, "no")?
+    respond(mut s, "installed")?
+    assert s.command().action == "approve"
+}
+
+test "opaque recovery quarantines an open single attempt, keyed recovery can continue" {
+    let r = observed()
+    r.contracts[0].recovery = "opaque"
+    let x = experiment(r, .Passage)?
+    let lost = measure(x, 0, .LostAck, 100)?
+    assert lost.quarantined
+    assert lost.accepted == 1
+    assert !lost.false_success
+    assert lost.attempted == 1
+    r.contracts[0].mode = "keyed"
+    let y = experiment(r, .Passage)?
+    let retried = measure(y, 0, .LostAck, 100)?
+    assert !retried.stranded
+    assert retried.attempted == 2
+    assert retried.duplicate_acceptances == 0
+}
+
+test "a receipt from a stale command or changed run cannot complete the current effect" {
+    let r = observed()
+    let s = start(compile(r)?)
+    respond(mut s, "sealed")?
+    let changed = observed()
+    changed.run = "not-this-run"
+    assert (try recover(changed, s.journal())).is_err()
+    let log = s.journal()
+    log.records[0].command.action = "transfer"
+    assert (try recover(r, log)).is_err()
+    let reply = Reply { command: s.command(), result: "yes", evidence: "receipt" }
+    reply.command.probe = "stale"
+    assert (try s.record(reply)).is_err()
+    assert s.state().stage() is .Ask
+}
+
+test "check every extremal bit with 64 possible worlds and fail closed beyond bound" {
+    let r = gpu()
+    for i in 1..7 {
+        let key = "job-$i"
+        let s = Step { name: key.clone(), key: key.clone(), body: "payload" }
+        r.old.steps.push(s.clone())
+        r.next.steps.push(s)
+        r.contracts.push(Contract { key: key.clone(), provider: "gpu", body: "payload", mode: "single", recovery: "opaque" })
+        r.history.push(Event { kind: "send", key: key.clone(), value: "payload" })
+        if i == 5 {
+            let c = prepare(r)?
+            assert c.worlds().len() == 64
+            assert c.worlds()[63] == 63
+            assert synthesize(c)?.migratable == 0
+            assert advise(c).minimum_receipts == 6
+        }
+    }
+    assert (try prepare(r)).is_err()
+}

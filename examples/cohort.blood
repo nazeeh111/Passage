@@ -1,0 +1,62 @@
+namespace examples
+
+/// A closed generation with two independent runs. Both start at tick zero.
+/// Each phase takes one tick here because the single probe costs one.
+@derive(Eq, std.Json)
+pub struct Cohort {
+    pub histories: Vec<passage.Drain>
+    pub passage_ticks: u64
+    pub pin_ticks: u64
+    pub manual_ticks: u64
+}
+
+priv fn note(mut s: passage.Session, result: str) fails { passage.Invalid } {
+    let cmd = s.command()
+    let receipt = "demo-${cmd.run}-${cmd.revision}"
+    s.record(passage.Reply { command: cmd, result: result.clone(), evidence: receipt })?
+}
+
+priv fn released(r: passage.Request, w: u64, strategy: passage.Strategy) -> u64 fails { passage.Invalid } {
+    let run = passage.measure(passage.experiment(r, strategy)?, w, .Clean, 100)?
+    if run.retired_at == 0 || run.unsafe_run || run.stranded {
+        fail passage.Invalid { message: "no safe finite release" }
+    }
+    run.retired_at
+}
+
+priv fn generation(f: passage.Fleet, method: passage.Strategy) -> u64 fails { passage.Invalid } {
+    let a = released(f.runs[0], 1, method)?
+    let b = released(f.runs[1], 3, method)?
+    std.num.max(a, b)
+}
+
+pub fn cohort() -> Cohort fails { passage.Invalid } {
+    let a = sample("rename")?
+    let b = sample("rename")?
+    a.run = "left"
+    b.run = "right"
+    let f = passage.Fleet { barrier: "closed-at-tick-0", runs: [a, b] }
+    let bundle = passage.compile_fleet(f)?
+    let left = passage.start(passage.load(f.runs[0], bundle.programs[0])?)
+    let right = passage.start(passage.load(f.runs[1], bundle.programs[1])?)
+    let histories: Vec<passage.Drain> = []
+    histories.push(passage.drain(f, [left.journal(), right.journal()])?)
+    note(mut left, "sealed")?
+    note(mut right, "sealed")?
+    histories.push(passage.drain(f, [left.journal(), right.journal()])?)
+    note(mut left, "no")?
+    note(mut right, "yes")?
+    histories.push(passage.drain(f, [left.journal(), right.journal()])?)
+    note(mut left, "installed")?
+    let partial = passage.drain(f, [left.journal(), right.journal()])?
+    if partial.may_retire { fail passage.Invalid { message: "premature retirement" } }
+    note(mut right, "installed")?
+    histories.push(passage.drain(f, [left.journal(), right.journal()])?)
+    let ticks = generation(f, .Passage)?
+    if ticks != histories.len() - 1 || !histories[ticks].may_retire {
+        fail passage.Invalid { message: "clock and roster disagree" }
+    }
+    Cohort {
+        histories, passage_ticks: ticks, pin_ticks: generation(f, .Pin)?, manual_ticks: generation(f, .Manual)?
+    }
+}

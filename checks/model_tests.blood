@@ -1,0 +1,105 @@
+namespace checks
+
+/// A second graph engine checks the same public interpreter and invariants.
+/// Tag Ok with its phase so a fair scheduler cannot starve just the submit.
+@derive(Copy, Eq, Ord, Hash, Show)
+priv struct Action { priv stage: passage.Stage, priv event: passage.Fault }
+
+priv struct Protocol {
+    priv system: passage.Experiment
+    priv roots: Vec<passage.Trial>
+}
+
+priv fn protocol(r: passage.Request, strategy: passage.Strategy) -> Protocol fails { passage.Invalid } {
+    let system = passage.experiment(r, strategy)?
+    let roots: Vec<passage.Trial> = []
+    for world in system.cut().worlds() { roots.push(system.begin(world)?) }
+    Protocol { system, roots }
+}
+
+impl verify.Named<Action> for Protocol {
+    fn action_name(_m: Self, a: Action) -> str { "${a.stage}/${a.event.name()}" }
+}
+
+impl verify.Model<passage.Trial, Action> for Protocol {
+    fn init(m: Self, mut out: Vec<passage.Trial>) {
+        for t in m.roots { out.push(t.clone()) }
+    }
+
+    fn actions(m: Self, s: passage.Trial, mut out: Vec<Action>) {
+        let stage = s.worker().stage()
+        if s.worker().terminal() {
+            out.push(Action { stage, event: .Ok })
+            return
+        }
+        for f in passage.faults() {
+            if m.system.enabled(s, f) { out.push(Action { stage, event: f }) }
+        }
+    }
+
+    fn step(m: Self, s: passage.Trial, a: Action) -> Option<passage.Trial> {
+        if a.stage != s.worker().stage() { return .None }
+        if s.worker().terminal() && a.event is .Ok { return .Some(s.clone()) }
+        if !m.system.enabled(s, a.event) { return .None }
+        let next = m.system.step(s, a.event) catch { passage.Invalid { .. } => return .None }
+        .Some(next)
+    }
+
+    fn check(m: Self, s: passage.Trial, mut broken: Vec<verify.FailureId>) {
+        let failure = m.system.violation(s)
+        if failure != "" { broken.push(verify.FailureId.invariant("safety", .Custom(failure))) }
+        if s.worker().stage() is .Complete && s.accepted() != m.system.cut().obligations() {
+            broken.push(verify.FailureId.invariant("closure", .Custom("missing")))
+        }
+    }
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+priv enum Goal { Settled }
+
+impl verify.Temporal<passage.Trial, Action, Goal, passage.Stage> for Protocol {
+    fn holds(_m: Self, _p: Goal, s: passage.Trial) -> bool { s.worker().terminal() }
+
+    fn law(_m: Self, a: Action) -> Option<passage.Stage> {
+        if a.event is .Ok && !(a.stage is .Complete | .Reconcile) { return .Some(a.stage) }
+        .None
+    }
+
+    fn law_bit(_m: Self, phase: passage.Stage) -> u8 {
+        match phase {
+            .Seal => 0, .Ask => 1, .Transfer => 2, .Approve => 3
+            .Prepare => 4, .Submit => 5, .Inspect => 6, .Complete => 7, .Reconcile => 8
+        }
+    }
+
+    fn properties(_m: Self, mut props: Vec<verify.Property<Goal>>, mut fair: Vec<verify.Fairness<passage.Stage>>) {
+        props.push(.Eventually { pred: .Settled })
+        let stages: Vec<passage.Stage> = [.Seal, .Ask, .Transfer, .Approve, .Prepare, .Submit, .Inspect]
+        for phase in stages { fair.push(.Strong { law: phase }) }
+    }
+}
+
+test "verify exhausts the interpreter graph and proves fair settlement" {
+    let names: Vec<str> = ["gpu", "blind", "strict", "keyed", "opaque", "adaptive", "partial", "overlap", "collision"]
+    for name in names {
+        let r = examples.sample(name)?
+        let model = protocol(r, .Passage)?
+        let ours = passage.explore(model.system, 100000)?
+        let spec = verify.spec<Protocol, passage.Trial, Action>(move model)
+        let graph = spec.try_explore(.{ name: name.clone(), deadlock: true })
+        assert graph.verdict is .Proved { .. }
+        assert graph.space.states_len() == ours.states
+        let liveness = spec.try_liveness(graph.space, .{ name: name.clone() })
+        assert liveness is .Proved { .. }
+    }
+}
+
+test "native verifier kills every planted unsafe migration" {
+    let mutants: Vec<passage.Strategy> = [.Resend, .Skip, .BlindRetry, .BypassGate, .NoFence]
+    for mode in mutants {
+        let model = protocol(examples.gpu(), mode)?
+        let spec = verify.spec<Protocol, passage.Trial, Action>(move model)
+        let graph = spec.try_explore(.{ name: mode.name() })
+        verify.breaks(mode.name(), graph.verdict, op: .Some("safety")).assert_caught()
+    }
+}

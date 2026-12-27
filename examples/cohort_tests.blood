@@ -1,0 +1,12 @@
+namespace examples
+
+test "two clean simultaneous runs authorize generation retirement only at the last transfer" {
+    let result = cohort()?
+    assert result.passage_ticks == 3
+    assert result.manual_ticks == 3
+    assert result.pin_ticks == 17
+    for i in 0..3 { assert !result.histories[i].may_retire }
+    assert result.histories[3].may_retire
+    assert result.histories[3].transferred.len() == 2
+    assert result.histories[3].unfinished.len() == 2
+}

@@ -1,0 +1,124 @@
+{
+  "run": "dual-lease",
+  "epoch": 3,
+  "policy": "prospective",
+  "old": {
+    "version": "v1",
+    "steps": [
+      {
+        "name": "allocate",
+        "key": "A",
+        "body": "A1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "reserve",
+        "key": "B",
+        "body": "B1",
+        "after": [],
+        "gates": []
+      }
+    ]
+  },
+  "next": {
+    "version": "v2",
+    "steps": [
+      {
+        "name": "allocate",
+        "key": "A",
+        "body": "A1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "reserve",
+        "key": "B",
+        "body": "B1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "finalize",
+        "key": "C",
+        "body": "C1",
+        "after": [
+          "A",
+          "B"
+        ],
+        "gates": []
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "key": "A",
+      "provider": "allocator",
+      "body": "A1",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "B",
+      "provider": "allocator",
+      "body": "B1",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "C",
+      "provider": "pipeline",
+      "body": "C1",
+      "mode": "keyed",
+      "recovery": "final"
+    }
+  ],
+  "history": [
+    {
+      "kind": "send",
+      "key": "A",
+      "value": "A1"
+    },
+    {
+      "kind": "send",
+      "key": "B",
+      "value": "B1"
+    }
+  ],
+  "probes": [
+    {
+      "name": "A-status",
+      "keys": [
+        "A"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "any",
+      "keys": [
+        "A",
+        "B"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "both",
+      "keys": [
+        "A",
+        "B"
+      ],
+      "threshold": 2,
+      "cost": 1
+    },
+    {
+      "name": "B-archive",
+      "keys": [
+        "B"
+      ],
+      "threshold": 1,
+      "cost": 9
+    }
+  ]
+}

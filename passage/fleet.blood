@@ -1,0 +1,88 @@
+namespace passage
+
+/// The host vouches that this roster exhausts all runs admitted to one old
+/// version. An empty barrier means admission is still open.
+@derive(Eq, std.Json)
+pub struct Fleet {
+    pub barrier: str
+    pub runs: Vec<Request>
+}
+
+@derive(Eq, std.Json)
+pub struct Bundle {
+    pub version: str
+    pub barrier: str
+    pub programs: Vec<Program>
+}
+
+@derive(Eq, std.Json)
+pub struct Drain {
+    pub old: str
+    pub next: str
+    pub admission_closed: bool
+    pub may_retire: bool
+    pub outstanding: Vec<str>
+    pub transferred: Vec<str>
+    pub quarantined: Vec<str>
+    pub unfinished: Vec<str>
+}
+
+priv fn roster(f: Fleet) fails { Invalid } {
+    if f.runs.is_empty() { fail invalid("empty roster cannot certify retirement") }
+    if !f.barrier.is_empty() && !token(f.barrier) { fail invalid("invalid admission barrier") }
+    let runs: Vec<str> = []
+    for r in f.runs {
+        if r.old.version != f.runs[0].old.version || r.next.version != f.runs[0].next.version {
+            fail invalid("fleet contains different version pairs")
+        }
+        runs.push(r.run.clone())
+    }
+    unique(runs, "run identity")?
+}
+
+/// Per-run compilation is intentional. Evidence for one run is never projected
+/// to another, even when the two logs happen to agree byte for byte.
+pub fn compile_fleet(f: Fleet) -> Bundle fails { Invalid } {
+    roster(f)?
+    let programs: Vec<Program> = []
+    for r in f.runs {
+        let b = compile(r)?
+        programs.push(b.program.clone())
+    }
+    Bundle { version: version(), barrier: f.barrier.clone(), programs }
+}
+
+/// Conservative read-only retirement check. Count a run only after its
+/// correlated, durable installed record. Later holds stay owned by the target.
+pub fn drain(f: Fleet, journals: Vec<Journal>) -> Drain fails { Invalid } {
+    roster(f)?
+    let indexes: Map<str, u64> = []
+    for i in 0..journals.len() {
+        let id = journals[i].program.source.run
+        if indexes.contains(id) { fail invalid("duplicate journal for $id") }
+        indexes.insert(id.clone(), i)
+    }
+    let result = Drain {
+        old: f.runs[0].old.version.clone(), next: f.runs[0].next.version.clone()
+        admission_closed: !f.barrier.is_empty(), may_retire: false
+        outstanding: [], transferred: [], quarantined: [], unfinished: []
+    }
+    let consumed: u64 = 0
+    for r in f.runs {
+        if indexes.lookup(r.run) is .Some(i) {
+            let s = reconstruct(r, journals[i])?
+            consumed += 1
+            if s.state.moved { result.transferred.push(r.run.clone()) }
+            else { result.outstanding.push(r.run.clone()) }
+            if s.state.phase is .Reconcile { result.quarantined.push(r.run.clone()) }
+            if !(s.state.phase is .Complete) { result.unfinished.push(r.run.clone()) }
+        } else {
+            let _ = prepare(r)?
+            result.outstanding.push(r.run.clone())
+            result.unfinished.push(r.run.clone())
+        }
+    }
+    if consumed != journals.len() { fail invalid("journal outside roster") }
+    result.may_retire = result.admission_closed && result.outstanding.is_empty()
+    result
+}

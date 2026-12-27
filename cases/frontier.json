@@ -1,0 +1,251 @@
+{
+  "run": "six-shards",
+  "epoch": 7,
+  "policy": "strict",
+  "old": {
+    "version": "batch-v1",
+    "steps": [
+      {
+        "name": "shard-0",
+        "key": "shard-0",
+        "body": "train-0",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-1",
+        "key": "shard-1",
+        "body": "train-1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-2",
+        "key": "shard-2",
+        "body": "train-2",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-3",
+        "key": "shard-3",
+        "body": "train-3",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-4",
+        "key": "shard-4",
+        "body": "train-4",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-5",
+        "key": "shard-5",
+        "body": "train-5",
+        "after": [],
+        "gates": []
+      }
+    ]
+  },
+  "next": {
+    "version": "batch-v2",
+    "steps": [
+      {
+        "name": "shard-0",
+        "key": "shard-0",
+        "body": "train-0",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-1",
+        "key": "shard-1",
+        "body": "train-1",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-2",
+        "key": "shard-2",
+        "body": "train-2",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-3",
+        "key": "shard-3",
+        "body": "train-3",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-4",
+        "key": "shard-4",
+        "body": "train-4",
+        "after": [],
+        "gates": []
+      },
+      {
+        "name": "shard-5",
+        "key": "shard-5",
+        "body": "train-5",
+        "after": [],
+        "gates": []
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "key": "shard-0",
+      "provider": "cluster",
+      "body": "train-0",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-1",
+      "provider": "cluster",
+      "body": "train-1",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-2",
+      "provider": "cluster",
+      "body": "train-2",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-3",
+      "provider": "cluster",
+      "body": "train-3",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-4",
+      "provider": "cluster",
+      "body": "train-4",
+      "mode": "single",
+      "recovery": "final"
+    },
+    {
+      "key": "shard-5",
+      "provider": "cluster",
+      "body": "train-5",
+      "mode": "single",
+      "recovery": "final"
+    }
+  ],
+  "history": [
+    {
+      "kind": "send",
+      "key": "shard-0",
+      "value": "train-0"
+    },
+    {
+      "kind": "send",
+      "key": "shard-1",
+      "value": "train-1"
+    },
+    {
+      "kind": "send",
+      "key": "shard-2",
+      "value": "train-2"
+    },
+    {
+      "kind": "send",
+      "key": "shard-3",
+      "value": "train-3"
+    },
+    {
+      "kind": "send",
+      "key": "shard-4",
+      "value": "train-4"
+    },
+    {
+      "kind": "send",
+      "key": "shard-5",
+      "value": "train-5"
+    }
+  ],
+  "probes": [
+    {
+      "name": "status-0",
+      "keys": [
+        "shard-0"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-1",
+      "keys": [
+        "shard-1"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-2",
+      "keys": [
+        "shard-2"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-3",
+      "keys": [
+        "shard-3"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-4",
+      "keys": [
+        "shard-4"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "status-5",
+      "keys": [
+        "shard-5"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "any",
+      "keys": [
+        "shard-0",
+        "shard-1",
+        "shard-2",
+        "shard-3",
+        "shard-4",
+        "shard-5"
+      ],
+      "threshold": 1,
+      "cost": 1
+    },
+    {
+      "name": "all",
+      "keys": [
+        "shard-0",
+        "shard-1",
+        "shard-2",
+        "shard-3",
+        "shard-4",
+        "shard-5"
+      ],
+      "threshold": 6,
+      "cost": 1
+    }
+  ]
+}

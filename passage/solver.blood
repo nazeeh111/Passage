@@ -1,0 +1,218 @@
+namespace passage
+
+/// The compiler first partitions complete answer vectors. A class containing
+/// incompatible actions must be quarantined even with every probe available.
+priv struct Partition {
+    priv conflicts_with: Vec<u64>
+    priv rejected: Vec<u64>
+    priv signatures: Vec<u64>
+    priv columns: Vec<u64>
+    priv conflicts: Vec<Witness>
+    priv migratable: u64
+}
+
+priv fn blocked(c: Cut, world: u64) -> u64 {
+    let reasons: u64 = 0
+    if c.source.policy == "strict" && (c.incompatible & world) != 0 { reasons |= HISTORY_POLICY }
+    if schedule(c.deps, c.all, world).len() + count(world) != count(c.all) { reasons |= ORDER_CYCLE }
+    reasons
+}
+
+/// Admissibility of a keyed ensure can change after learning a prerequisite.
+/// Compatibility is symmetric but need not be transitive. Represent actual
+/// conflicts instead of forcing a partition into disjoint transfer labels.
+priv fn authorized(c: Cut, world: u64) -> u64 {
+    let allowed: u64 = 0
+    for i in 0..c.source.contracts.len() {
+        if c.source.contracts[i].mode == "keyed" && includes(world, c.deps[i]) && includes(c.granted, c.gates[i]) {
+            allowed |= bit(i)
+        }
+    }
+    allowed
+}
+
+priv fn conflicts(c: Cut, rejected: Vec<u64>) -> Vec<u64> {
+    let n = c.worlds.len()
+    let allowed: Vec<u64> = []
+    for w in c.worlds { allowed.push(authorized(c, w)) }
+    let edges = Vec.filled<u64>(n, 0)
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let different = c.worlds[i] ^ c.worlds[j]
+            let clash = if rejected[i] != 0 || rejected[j] != 0 {
+                (rejected[i] == 0) != (rejected[j] == 0)
+            } else { !includes(allowed[i] & allowed[j], different) }
+            if clash {
+                edges[i] |= bit(j)
+                edges[j] |= bit(i)
+            }
+        }
+    }
+    edges
+}
+
+priv fn partition(c: Cut) -> Partition {
+    let size = c.worlds.len()
+    let p = Partition {
+        conflicts_with: [], rejected: [], signatures: [], columns: Vec.filled<u64>(c.sensors.len(), 0)
+        conflicts: [], migratable: 0
+    }
+    for i in 0..size {
+        let w = c.worlds[i]
+        let bad = blocked(c, w)
+        p.rejected.push(bad)
+        let sig = signature(c, w)
+        p.signatures.push(sig)
+        for j in 0..c.sensors.len() {
+            if (sig & bit(j)) != 0 { p.columns[j] |= bit(i) }
+        }
+    }
+    let raw = conflicts(c, p.rejected)
+    let seen: Set<u64> = []
+    for i in 0..size {
+        let sig = p.signatures[i]
+        if !seen.insert(sig) { continue }
+        let distance: u64 = 65
+        let pair = Witness { left: 0, right: 0, answers: sig }
+        for j in i..size {
+            if p.signatures[j] != sig { continue }
+            for k in (j + 1)..size {
+                if p.signatures[k] == sig && (raw[j] & bit(k)) != 0 {
+                    let d = count(c.worlds[j] ^ c.worlds[k])
+                    if d < distance {
+                        pair.left = c.worlds[j]
+                        pair.right = c.worlds[k]
+                        distance = d
+                    }
+                }
+            }
+        }
+        if distance <= 64 {
+            p.conflicts.push(pair)
+            for j in i..size {
+                if p.signatures[j] == sig {
+                    p.rejected[j] |= AMBIGUOUS
+                }
+            }
+        }
+    }
+    p.conflicts_with = conflicts(c, p.rejected)
+    for reason in p.rejected {
+        if reason == 0 { p.migratable += 1 }
+    }
+    p
+}
+
+@derive(Copy)
+priv struct Choice {
+    priv cost: u64
+    priv queries: u64
+    priv split: u64
+}
+
+priv fn uniform(p: Partition, group: u64) -> bool {
+    for i in 0..p.conflicts_with.len() {
+        if (group & bit(i)) != 0 && (group & p.conflicts_with[i]) != 0 { return false }
+    }
+    true
+}
+
+/// Exact AND/OR search. A nonconstant question strictly reduces both branches.
+/// A budget failure produces no executable, never a heuristic certificate.
+priv fn solve(c: Cut, p: Partition, group: u64, mut memo: Map<u64, Choice>) -> Choice fails { Invalid } {
+    if memo.lookup(group) is .Some(hit) { return hit }
+    let best = Choice { cost: std.u64.MAX, queries: 0, split: 0 }
+    if uniform(p, group) {
+        best.cost = 0
+    } else {
+        for j in 0..p.columns.len() {
+            let yes = group & p.columns[j]
+            let no = group ^ yes
+            if no == 0 || yes == 0 { continue }
+            let q = c.source.probes[j].cost
+            if q > best.cost { continue }
+            let a = solve(c, p, no, mut memo)?
+            if q + a.cost > best.cost { continue }
+            let b = solve(c, p, yes, mut memo)?
+            let cost = q + std.num.max(a.cost, b.cost)
+            let queries = 1 + a.queries + b.queries
+            if cost < best.cost || (cost == best.cost && queries < best.queries) {
+                best = Choice { cost, queries, split: j }
+            }
+        }
+    }
+    if best.cost == std.u64.MAX { fail invalid("inconsistent partition") }
+    if memo.len() >= 100000 { fail invalid("synthesis budget exhausted at 100000 beliefs") }
+    memo.insert(group, best)
+    best
+}
+
+priv fn emit_tree(c: Cut, p: Partition, group: u64, memo: Map<u64, Choice>, mut code: Vec<Instruction>) fails { Invalid } {
+    let .Some(ch) = memo.lookup(group) else { fail invalid("incomplete synthesis table") }
+    if ch.queries == 0 {
+        let reason: u64 = 0
+        for i in 0..p.rejected.len() {
+            if (group & bit(i)) != 0 { reason |= p.rejected[i] }
+        }
+        if reason != 0 { code.push(Instruction { op: "reconcile", reasons: reason }) }
+        else { code.push(transfer(c, group)) }
+        return
+    }
+    let yes = group & p.columns[ch.split]
+    let index = code.len()
+    code.push(Instruction { op: "ask", query: ch.split, no: index + 1 })
+    emit_tree(c, p, group ^ yes, memo, mut code)?
+    let right = code.len()
+    code[index].yes = right
+    emit_tree(c, p, yes, memo, mut code)?
+}
+
+priv fn price(c: Cut, set: u64) -> u64 {
+    let cost: u64 = 0
+    for i in 0..c.sensors.len() {
+        if (set & bit(i)) != 0 { cost += c.source.probes[i].cost }
+    }
+    cost
+}
+
+/// A non-adaptive evidence certificate is a minimum-cost hitting set over
+/// incompatible pairs. Its cost is an independent ceiling on the adaptive tree.
+priv fn fixed(c: Cut, p: Partition) -> u64 {
+    let clauses: Set<u64> = []
+    for i in 0..p.rejected.len() {
+        for j in (i + 1)..p.rejected.len() {
+            if (p.conflicts_with[i] & bit(j)) != 0 {
+                let _ = clauses.insert(p.signatures[i] ^ p.signatures[j])
+            }
+        }
+    }
+    let best = universe(c.sensors.len())
+    let cost = price(c, best)
+    for set in 0..best {
+        let q = price(c, set)
+        if q > cost || (q == cost && count(set) >= count(best)) { continue }
+        let covers = for mask in clauses.items_view() {
+            if (mask & set) == 0 { break false }
+        } else { true }
+        if covers {
+            best = set
+            cost = q
+        }
+    }
+    best
+}
+
+/// Compile version pair + log + effect contracts to a portable contingent program.
+pub fn synthesize(c: Cut) -> Program fails { Invalid } {
+    let p = partition(c)
+    let root = universe(c.worlds.len())
+    let memo: Map<u64, Choice> = []
+    let choice = solve(c, p, root, mut memo)?
+    let code: Vec<Instruction> = []
+    emit_tree(c, p, root, memo, mut code)?
+    let set = fixed(c, p)
+    Program {
+        format: version(), source: c.source.clone(), code, worst_cost: choice.cost
+        fixed_cost: price(c, set), fixed_set: set, migratable: p.migratable, conflicts: p.conflicts.clone()
+    }
+}

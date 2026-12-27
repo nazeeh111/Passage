@@ -1,0 +1,6 @@
+Package {
+    name: "passage_cli"
+    entry: "passage_cli.main"
+    deps: [Dep { name: "passage", caps: [] }]
+    caps: [.Fs, .Stdio, .Env]
+}

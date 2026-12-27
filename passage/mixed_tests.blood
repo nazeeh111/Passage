@@ -1,0 +1,29 @@
+namespace passage
+
+priv layer PrepareOnly: Port {
+    fn perform(_source: Request, command: Command) -> Reply {
+        Reply { command: command.clone(), result: "prepared", evidence: "new-intent" }
+    }
+}
+
+priv layer ExpectRevision: Ledger {
+    fn append(_source: Request, record: Reply, _next: State) fails { Invalid } {
+        if record.command.revision != 6 || record.result != "prepared" { fail invalid("duplicate append") }
+    }
+}
+
+test "recovery then manual recording then service tick appends exactly the next revision" {
+    let r = observed()
+    let s = start(compile(r)?)
+    respond(mut s, "sealed")?
+    respond(mut s, "no")?
+    respond(mut s, "installed")?
+    respond(mut s, "prepared")?
+    let reboot = recover(r, s.journal())?
+    assert reboot.revision() == 5
+    respond(mut reboot, "absent")?
+    assert reboot.revision() == 6
+    provide { PrepareOnly, ExpectRevision } { tick(mut reboot)? }
+    assert reboot.revision() == 7
+    assert reboot.command().action == "submit"
+}

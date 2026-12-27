@@ -1,0 +1,76 @@
+namespace passage
+
+// The manual baseline is a hand-authored runbook. For each open send,
+// buy its cheapest direct status unless an ensure is already safe. It
+// understands individual receipts and uses no aggregate inference.
+priv fn singleton_questions(c: Cut) -> u64 {
+    let keys = c.uncertain
+    let safe = authorized(c, c.done)
+    let selected: u64 = 0
+    for i in 0..c.source.contracts.len() {
+        if (keys & bit(i)) == 0 { continue }
+        if (safe & bit(i)) != 0 && (c.source.policy != "strict" || (c.incompatible & bit(i)) == 0) { continue }
+        let best = std.u64.MAX
+        let choice: u64 = 0
+        for j in 0..c.sensors.len() {
+            if c.sensors[j] == bit(i) && c.source.probes[j].cost < best {
+                choice = bit(j)
+                best = c.source.probes[j].cost
+            }
+        }
+        selected |= choice
+    }
+    selected
+}
+
+priv fn manual_leaf(c: Cut, selected: u64, answers: u64) -> Instruction {
+    let known = c.done
+    let open = c.uncertain
+    for i in 0..c.sensors.len() {
+        if (selected & bit(i)) == 0 { continue }
+        open ^= c.sensors[i]
+        if (answers & bit(i)) != 0 { known |= c.sensors[i] }
+    }
+    if c.source.policy == "strict" && ((known | open) & c.incompatible) != 0 {
+        return Instruction { op: "reconcile", reasons: HISTORY_POLICY }
+    }
+    if !includes(authorized(c, known), open) {
+        return Instruction { op: "reconcile", reasons: AMBIGUOUS }
+    }
+    let order = schedule(c.deps, c.all, known)
+    if order.len() + count(known) != count(c.all) {
+        return Instruction { op: "reconcile", reasons: ORDER_CYCLE }
+    }
+    Instruction { op: "transfer", adopt: known, ensure: open, order }
+}
+
+// The stronger fixed control gets the exact minimum-cost non-adaptive
+// question set and full inference. A leaf is shared by its answer vector.
+priv fn fixed_leaf(c: Cut, p: Partition, selected: u64, answers: u64) -> Instruction {
+    let group: u64 = 0
+    let why: u64 = 0
+    for i in 0..c.worlds.len() {
+        if (p.signatures[i] & selected) != answers { continue }
+        group |= bit(i)
+        why |= p.rejected[i]
+    }
+    if why != 0 { return Instruction { op: "reconcile", reasons: why } }
+    transfer(c, group)
+}
+
+priv fn static_plan(mut x: Experiment) {
+    let selected = if x.mode is .Manual { singleton_questions(x.b.cut) } else { x.b.program.fixed_set }
+    for i in 0..x.b.cut.sensors.len() {
+        if (selected & bit(i)) != 0 { x.questions.push(i) }
+    }
+    let p = partition(x.b.cut)
+    x.b.program.code.clear()
+    for sig in p.signatures {
+        let answers = sig & selected
+        if x.answers.contains(answers) { continue }
+        x.answers.push(answers)
+        let leaf = if x.mode is .Manual { manual_leaf(x.b.cut, selected, answers) }
+            else { fixed_leaf(x.b.cut, p, selected, answers) }
+        x.b.program.code.push(leaf)
+    }
+}

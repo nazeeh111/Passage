@@ -1,0 +1,65 @@
+namespace examples
+
+// Independent oracle for all four two-job acceptance patterns. No compiler
+// bitsets, memo table, precomputed partition, schedule or classifier.
+priv fn observes(q: passage.Probe, w: u64) -> bool {
+    let n: u64 = 0
+    if q.keys.contains("A") && w % 2 == 1 { n += 1 }
+    if q.keys.contains("B") && w >= 2 { n += 1 }
+    n >= q.threshold
+}
+
+priv fn unique_world(sensors: Vec<passage.Probe>, w: u64) -> bool {
+    for other in 0..4 {
+        if w == other { continue }
+        let separated = false
+        for q in sensors {
+            if observes(q, w) != observes(q, other) { separated = true }
+        }
+        if !separated { return false }
+    }
+    true
+}
+
+priv fn brute(sensors: Vec<passage.Probe>, worlds: Vec<u64>) -> u64 {
+    if worlds.len() == 1 { return 0 }
+    let can_move = false
+    for w in worlds {
+        if unique_world(sensors, w) { can_move = true }
+    }
+    if !can_move { return 0 }
+    let best = std.u64.MAX
+    for q in sensors {
+        let yes: Vec<u64> = []
+        let no: Vec<u64> = []
+        for w in worlds {
+            if observes(q, w) { yes.push(w) } else { no.push(w) }
+        }
+        if yes.is_empty() || no.is_empty() { continue }
+        let total = q.cost + std.num.max(brute(sensors, yes), brute(sensors, no))
+        best = std.num.min(best, total)
+    }
+    best
+}
+
+test "brute force checks minimax price and maximal transfer coverage across probe inventories" (seed: u64) {
+    let catalog = adaptive()
+    for mask in 0..16 {
+        let r = adaptive()
+        r.probes.clear()
+        for i in 0..4 {
+            let unit: u64 = 1
+            if (mask & (unit << i)) == 0 { continue }
+            let sensor = catalog.probes[i].clone()
+            sensor.cost = 1 + ((seed % 29) * (i + 1) + i) % 7
+            r.probes.push(sensor)
+        }
+        let expected: u64 = 0
+        for w in 0..4 {
+            if unique_world(r.probes, w) { expected += 1 }
+        }
+        let b = passage.compile(r)?
+        assert b.program().migratable == expected
+        assert b.program().worst_cost == brute(r.probes, [0, 1, 2, 3])
+    }
+}

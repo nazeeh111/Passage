@@ -1,0 +1,32 @@
+namespace queue_demo
+
+priv fn error(message: str) -> passage.Invalid { passage.Invalid { message: message.clone() } }
+
+priv fn read<T: std.Json>(path: str) -> T needs { std.sys.Fs } fails { passage.Invalid } {
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, 8388608) catch {
+        std.sys.IoError { kind, .. } => fail error("cannot read $path ($kind)")
+    }
+    let text = bytes.to_str() catch { std.Malformed { .. } => fail error("invalid UTF-8 in $path") }
+    passage.decode<T>(text)?
+}
+
+priv fn write<T: std.Json>(path: str, value: T) needs { std.sys.Fs } fails { passage.Invalid } {
+    let encoded = std.json.encode(value)
+    if encoded.len() > 8388608 { fail error("file size limit") }
+    std.sys.Fs.write_durable(path, encoded, .Stable) catch {
+        std.sys.IoError { kind, .. } => fail error("cannot commit $path ($kind), reload before retry")
+    }
+    if std.json.encode(read<T>(path)?) != encoded { fail error("readback mismatch for $path") }
+}
+
+/// The outer driver holds the run's exclusive lock for this entire session.
+/// Compare both revision and the interpreter's next state before replacement.
+priv layer Checkpoint(move path: str): passage.Ledger needs { std.sys.Fs } {
+    fn append(source: passage.Request, record: passage.Reply, next: passage.State) fails { passage.Invalid } {
+        let old = read<passage.Journal>(path)?
+        if old.records.len() != record.command.revision { fail error("revision displaced") }
+        let candidate = passage.answer(source, old, record)?
+        if candidate.state() != next { fail error("checkpoint state drift") }
+        write(path, candidate.journal())?
+    }
+}

@@ -1,0 +1,157 @@
+namespace passage_cli
+
+priv fn usage() -> str {
+    """
+Passage   /   temporary workflow migration programs
+
+  passage histories REQUEST               enumerate hidden provider outcomes
+  passage advise REQUEST                  minimize missing receipt requirements
+  passage explain REQUEST                 disassemble the optimal decision tree
+  passage report REQUEST                  self-contained HTML inspection report
+  passage compile REQUEST                 print the portable JSON program
+  passage emit REQUEST                    generate a checked Blood module
+  passage prove REQUEST                   emit a worst-case cost certificate
+  passage check REQUEST PROGRAM [PROOF]   validate safety and optional optimality
+  passage verify REQUEST                  explore all finite fault schedules
+  passage simulate REQUEST MASK [FAULT…]  play the prefix then run to completion
+  passage counterexample REQUEST MODE     print a shortest failing replay
+  passage replay REPLAY                   require the recorded verdict
+  passage compare TICKS REQUEST…          matched logical-time experiment
+  passage csv TICKS REQUEST…              one row per run and control
+  passage rows TICKS REQUEST…             machine-readable results and raw rows
+  passage fleet ROSTER                    compile one program per run
+  passage drain ROSTER [JOURNAL…]         check whether the old generation may retire
+
+  passage open REQUEST PROGRAM JOURNAL    initialize an exclusive local journal
+  passage record REQUEST JOURNAL REPLY    append a response, emit next command
+  passage resume REQUEST JOURNAL          inspect a prepared attempt on restart
+  passage reconcile REQUEST JOURNAL FACTS print a revised request after provider review
+
+MASK is the decimal acceptance mask printed by histories.
+FAULT is ok, crash, retry, drop, lost, unknown, deny or late.
+MODE is resend, skip, blind-retry, bypass-gate or no-fence.
+The local interpreter emits commands. It never contacts your provider.
+"""
+}
+
+priv fn number(text: str) -> u64 fails { passage.Invalid } {
+    std.num.parse_u64(text) catch {
+        std.Malformed { .. } | std.Overflow { .. } => fail bad("expected an unsigned number")
+    }
+}
+
+priv fn simulate(r: passage.Request, args: Vec<str>) -> str fails { passage.Invalid } {
+    let x = passage.experiment(r, .Passage)?
+    let accepted = number(args[2])?
+    let trial = x.begin(accepted)?
+    let schedule: Vec<str> = []
+    for i in 3..args.len() {
+        trial = x.step(trial, passage.fault(args[i])?)?
+        schedule.push(args[i].clone())
+    }
+    while !trial.worker().terminal() {
+        if schedule.len() >= 8192 { fail bad("simulation budget exhausted") }
+        trial = x.step(trial, .Ok)?
+        schedule.push("ok")
+    }
+    passage.replay(passage.Replay {
+        source: r.clone(), strategy: "passage", accepted, schedule, expected: x.verdict(trial)
+    })?
+}
+
+priv fn analysis(r: passage.Request, command: str) -> str fails { passage.Invalid } {
+    if command == "advise" { return passage.json(passage.advise(passage.prepare(r)?)) }
+    if command == "verify" {
+        let x = passage.experiment(r, .Passage)?
+        let report = passage.explore(x, 100000)?
+        if report.counterexample is .Some(trace) { fail bad(passage.replay(trace)?) }
+        return passage.json(report)
+    }
+    let b = passage.compile(r)?
+    if command == "explain" { return passage.explain(b) }
+    if command == "report" { return report(b) }
+    if command == "histories" { return passage.histories(b) }
+    if command == "emit" { return passage.emit(b) }
+    if command == "compile" { return passage.json(b.program()) }
+    if command == "prove" {
+        let proof = passage.prove_price(b.input())?
+        passage.check_price(b, proof)?
+        return passage.json(proof)
+    }
+    fail bad(usage())
+}
+
+priv fn run(args: Vec<str>) -> str needs { std.sys.Fs } fails { passage.Invalid, std.sys.IoError } {
+    if args.is_empty() || args[0] == "--help" || args[0] == "help" { return usage() }
+    if args[0] == "--version" { return "Passage 0.1.0 / ${passage.version()}" }
+    let n = args.len()
+    let cmd = args[0]
+    if n < 2 { fail bad(usage()) }
+    if cmd == "replay" && n == 2 { return passage.replay(read<passage.Replay>(args[1])?)? }
+    if cmd == "fleet" && n == 2 { return passage.json(passage.compile_fleet(read<passage.Fleet>(args[1])?)?) }
+    if cmd == "drain" {
+        let roster = read<passage.Fleet>(args[1])?
+        let journals: Vec<passage.Journal> = []
+        for i in 2..n { journals.push(read<passage.Journal>(args[i])?) }
+        return passage.json(passage.drain(roster, journals)?)
+    }
+    if (cmd == "compare" || cmd == "rows" || cmd == "csv") && n >= 3 {
+        let horizon = number(args[1])?
+        let requests: Vec<passage.Request> = []
+        for i in 2..n { requests.push(read<passage.Request>(args[i])?) }
+        let report = passage.compare(requests, horizon)?
+        if cmd == "csv" { return csv(report) }
+        if cmd == "rows" { return passage.json(report) }
+        return passage.table(report)
+    }
+    let commands: Vec<str> = [
+        "histories", "advise", "explain", "report", "compile", "emit", "prove", "check", "verify",
+        "simulate", "counterexample", "open", "record", "resume", "reconcile"
+    ]
+    if !commands.contains(cmd) { fail bad(usage()) }
+    let r = read<passage.Request>(args[1])?
+    if n == 2 { return analysis(r, cmd)? }
+    if cmd == "simulate" { return simulate(r, args)? }
+    if cmd == "counterexample" && n == 3 {
+        let x = passage.experiment(r, passage.strategy(args[2])?)?
+        let result = passage.explore(x, 100000)?
+        let .Some(trace) = result.counterexample else { fail bad("no violation in this model") }
+        let _ = passage.replay(trace)?
+        return passage.json(trace)
+    }
+    if cmd == "check" && (n == 3 || n == 4) {
+        let b = passage.load(r, read<passage.Program>(args[2])?)?
+        if n == 4 {
+            passage.check_price(b, read<passage.CostProof>(args[3])?)?
+            return "checked all worlds and optimal costs, adaptive ${b.program().worst_cost}, fixed ${b.program().fixed_cost}"
+        }
+        return "checked ${b.program().code.len()} instructions across ${b.input().worlds().len()} worlds"
+    }
+    if cmd == "open" && n == 4 { return open_session(r, args[2], args[3])? }
+    if cmd == "reconcile" && n == 4 {
+        let log = read<passage.Journal>(args[2])?
+        let findings = read<Vec<passage.Finding>>(args[3])?
+        return passage.json(passage.reconcile(r, log, findings)?)
+    }
+    if cmd == "record" && n == 4 { return record(r, args[2], args[3])? }
+    if cmd == "resume" && n == 3 { return resume(r, args[2])? }
+    fail bad(usage())
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    try {
+        let text = run(std.os.args())?
+        std.sys.Stdio.write_out(text)?
+        if !text.ends_with("\n") { std.sys.Stdio.write_out("\n")? }
+        0
+    } catch {
+        passage.Invalid { message } => {
+            std.sys.Stdio.eprintln("passage: $message")
+            2
+        }
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("passage: $path ($kind)")
+            1
+        }
+    }
+}

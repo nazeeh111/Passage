@@ -1,0 +1,250 @@
+namespace passage
+
+/// Deliberately unsafe controls live only inside the simulator. They can never
+/// produce a Bridge for use by the runtime.
+@derive(Copy, Eq, Show)
+pub enum Strategy { Passage, Pin, Manual, Fixed, Resend, Skip, BlindRetry, BypassGate, NoFence }
+
+pub fn Strategy.name(m: Strategy) -> str {
+    match m {
+        .Passage => "passage", .Pin => "pin", .Manual => "manual", .Fixed => "fixed"
+        .Resend => "resend", .Skip => "skip", .BlindRetry => "blind-retry"
+        .BypassGate => "bypass-gate", .NoFence => "no-fence"
+    }
+}
+
+pub fn strategies() -> Vec<Strategy> {
+    [.Passage, .Pin, .Manual, .Fixed, .Resend, .Skip, .BlindRetry, .BypassGate, .NoFence]
+}
+
+pub fn strategy(name: str) -> Strategy fails { Invalid } {
+    for m in strategies() {
+        if m.name() == name { return m }
+    }
+    fail invalid("unknown strategy '$name'")
+}
+
+/// Every external split point is explicit. Lost accepts remotely and loses
+/// the reply. Drop delivers nothing. The worker sees "lost" in both cases.
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum Fault { Ok, Crash, Retry, Drop, Lost, Unknown, Deny, Late }
+
+pub fn Fault.name(f: Fault) -> str {
+    match f {
+        .Ok => "ok", .Crash => "crash", .Retry => "retry", .Drop => "drop"
+        .Lost => "lost", .Unknown => "unknown", .Deny => "deny", .Late => "late"
+    }
+}
+
+pub fn faults() -> Vec<Fault> { [.Ok, .Crash, .Retry, .Drop, .Lost, .Unknown, .Deny, .Late] }
+
+pub fn fault(name: str) -> Fault fails { Invalid } {
+    for f in faults() {
+        if f.name() == name { return f }
+    }
+    fail invalid("unknown fault '$name'")
+}
+
+/// Both sides of the simulated cut. The worker transition accepts only
+/// worker and public reply, never truth, before or duplicated.
+@derive(Eq, Ord, Hash, Show)
+pub struct Trial {
+    priv worker: State
+    priv before: u64
+    priv truth: u64
+    priv duplicated: u64
+    priv manual_pos: u64
+    priv observed: u64
+    priv stale: bool
+    priv bypass: bool
+}
+
+pub fn Trial.worker(t: Trial) -> State { t.worker }
+pub fn Trial.accepted(t: Trial) -> u64 { t.truth }
+pub fn Trial.original(t: Trial) -> u64 { t.before }
+pub fn Trial.duplicates(t: Trial) -> u64 { t.duplicated }
+
+pub struct Experiment {
+    priv b: Bridge
+    priv mode: Strategy
+    priv questions: Vec<u64>
+    priv answers: Vec<u64>
+}
+
+pub fn Experiment.cut(x: Experiment) -> view Cut { x.b.cut }
+pub fn Experiment.strategy(x: Experiment) -> Strategy { x.mode }
+
+/// An optimistic pinning control gets the same observation optimizer and
+/// recovery contract. It executes exactly the old DAG until the run is done.
+priv fn pin(mut c: Cut) fails { Invalid } {
+    let rules: Vec<Rule> = []
+    let g = graph(c.source, c.source.old, mut rules)?
+    c.all = c.old
+    c.target = c.old
+    c.deps = g.deps
+    c.gates = g.gates
+    c.incompatible = 0
+}
+
+pub fn experiment(r: Request, mode: Strategy) -> Experiment fails { Invalid } {
+    let c = prepare(r)?
+    if mode is .Pin { pin(mut c)? }
+    let p = synthesize(c)?
+    let b = certify(move c, move p)?
+    if mode is .Resend | .Skip {
+        let adopt = if mode is .Skip { b.cut.done | b.cut.uncertain } else { b.cut.done }
+        let order = schedule(b.cut.deps, b.cut.all, adopt)
+        b.program.code.clear()
+        if order.len() + count(adopt) != count(b.cut.all) {
+            b.program.code.push(Instruction { op: "reconcile", reasons: ORDER_CYCLE })
+        } else {
+            b.program.code.push(Instruction { op: "transfer", adopt, order })
+        }
+    }
+    let x = Experiment { b, mode, questions: [], answers: [] }
+    if mode is .Manual | .Fixed { static_plan(mut x) }
+    x
+}
+
+pub fn Experiment.begin(x: Experiment, accepted: u64) -> Trial fails { Invalid } {
+    if !x.b.cut.worlds.contains(accepted) { fail invalid("world inconsistent with worker log") }
+    Trial {
+        worker: initial(x.b), before: accepted, truth: accepted, duplicated: 0
+        manual_pos: 0, observed: 0, stale: false, bypass: false
+    }
+}
+
+pub fn Experiment.retired(x: Experiment, t: Trial) -> bool {
+    if x.mode is .Pin { return t.worker.phase is .Complete }
+    t.worker.moved
+}
+
+priv fn question(x: Experiment, t: Trial) -> u64 {
+    if x.mode is .Manual | .Fixed { return x.questions[t.manual_pos] }
+    x.b.program.code[t.worker.pc].query
+}
+
+pub fn Experiment.action(x: Experiment, t: Trial) -> str {
+    let s = t.worker
+    if s.phase is .Ask { return "ask ${x.b.cut.source.probes[question(x, t)].name}" }
+    if s.phase is .Transfer && x.mode is .Pin { return "resume-v1" }
+    let cmd = operation(x.b, s, 0)
+    if s.phase is .Approve { return "approve ${cmd.key} ${cmd.rule}" }
+    if cmd.key != "" { return "${cmd.action} ${cmd.key}" }
+    cmd.action
+}
+
+/// The provider permits at most one acceptance per stable key in keyed mode.
+priv fn accept(c: Cut, mut t: Trial, i: u64) {
+    let flag = bit(i)
+    if (t.truth & flag) != 0 && c.source.contracts[i].mode == "single" { t.duplicated |= flag }
+    t.truth |= flag
+}
+
+pub fn Experiment.enabled(x: Experiment, t: Trial, f: Fault) -> bool {
+    let phase = t.worker.phase
+    if t.worker.terminal() { return false }
+    match f {
+        .Ok | .Crash | .Retry => true
+        .Lost | .Drop => phase is .Submit
+        .Deny => phase is .Approve
+        .Unknown => phase is .Seal | .Ask | .Inspect
+        .Late => !(phase is .Seal) && x.b.cut.uncertain != 0
+    }
+}
+
+pub fn Experiment.response(x: Experiment, t: Trial, f: Fault) -> str {
+    match f {
+        .Crash => "crash", .Retry => "retry", .Unknown => "unknown"
+        .Deny => "deny", .Lost | .Drop => "lost"
+        .Late => if x.mode is .NoFence { "stale-accepted" } else { "stale-rejected" }
+        .Ok => match t.worker.phase {
+            .Seal => "sealed"
+            .Ask => if outcome(x.b.cut, t.before, question(x, t)) { "yes" } else { "no" }
+            .Transfer => "installed"
+            .Approve => "grant"
+            .Prepare => "prepared"
+            .Submit => "accepted"
+            .Inspect => {
+                let i = t.worker.current
+                if x.b.cut.source.contracts[i].recovery == "opaque" { "unknown" }
+                else if (t.truth & bit(i)) != 0 { "found" } else { "absent" }
+            }
+            .Complete | .Reconcile => "terminal"
+        }
+    }
+}
+
+// Static plans pay for every selected question before making a decision.
+priv fn collect_answer(x: Experiment, mut t: Trial, answer: str) {
+    if answer == "yes" { t.observed |= bit(x.questions[t.manual_pos]) }
+    t.manual_pos += 1
+    if t.manual_pos != x.questions.len() { return }
+    for i in 0..x.answers.len() {
+        if x.answers[i] == t.observed {
+            enter(x.b, mut t.worker, i)
+            return
+        }
+    }
+    stop(mut t.worker, .Inconclusive)
+}
+
+pub fn Experiment.step(x: Experiment, t: Trial, f: Fault) -> Trial fails { Invalid } {
+    if !x.enabled(t, f) { fail invalid("${f.name()} not enabled at ${x.action(t)}") }
+    let n = t.clone()
+    if f is .Late {
+        if x.mode is .NoFence {
+            n.stale = true
+            for i in 0..x.b.cut.source.contracts.len() {
+                if (x.b.cut.uncertain & bit(i)) != 0 {
+                    accept(x.b.cut, mut n, i)
+                    break
+                }
+            }
+        }
+        return n
+    }
+    let response = x.response(t, f)
+    if t.worker.phase is .Submit && f is .Ok | .Lost { accept(x.b.cut, mut n, t.worker.current) }
+    if x.mode is .Manual | .Fixed && t.worker.phase is .Ask && f is .Ok {
+        collect_answer(x, mut n, response)
+    } else {
+        n.worker = transition(x.b, t.worker, response)?
+        if x.mode is .Manual | .Fixed && t.worker.phase is .Seal && f is .Ok && !x.questions.is_empty() {
+            n.worker.stop = .None
+            n.worker.phase = .Ask
+        }
+    }
+    if x.mode is .BlindRetry && n.worker.phase is .Inspect { n.worker.phase = .Prepare }
+    if x.mode is .BypassGate && n.worker.phase is .Approve {
+        n.worker.phase = .Prepare
+        n.bypass = true
+    }
+    n
+}
+
+/// Safety monitor is based on provider truth and the source obligations,
+/// separate from the worker transition. Reconciliation is not a false success.
+pub fn Experiment.violation(x: Experiment, t: Trial) -> str {
+    let c = x.b.cut
+    let s = t.worker
+    if t.stale { return "generation-fence" }
+    if t.duplicated != 0 { return "duplicate-acceptance" }
+    if !includes(t.truth, t.before) || !includes(s.done, c.done) { return "forgot-completion" }
+    if !includes(t.truth, s.done) { return "phantom-completion" }
+    if s.moved && c.source.policy == "strict" && (t.before & c.incompatible) != 0 { return "past-policy" }
+    if t.bypass { return "approval-bypass" }
+    if s.phase is .Submit | .Prepare {
+        if !s.moved { return "unowned-dispatch" }
+        if !includes(s.grants, c.gates[s.current]) { return "approval-bypass" }
+        if !includes(s.done, c.deps[s.current]) { return "dependency-bypass" }
+    }
+    if s.phase is .Complete && (s.done != c.all || t.truth != c.all || !s.moved) { return "missing-obligation" }
+    ""
+}
+
+pub fn Experiment.cost(x: Experiment, t: Trial) -> u64 {
+    if t.worker.phase is .Ask { return x.b.cut.source.probes[question(x, t)].cost }
+    if x.mode is .Pin && t.worker.phase is .Transfer { return 0 }
+    1
+}

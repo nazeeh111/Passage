@@ -1,0 +1,192 @@
+namespace passage_cli
+
+// Static inspection report. Every label comes from a checked program. No
+// script, network fetch or provider calls are needed to open the result.
+priv fn escape(s: str) -> str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+}
+
+priv fn styles() -> str {
+    """
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passage · Migration review</title>
+<style>
+:root{--ink:#152b32;--quiet:#455e65;--paper:#f8f7f2;--hair:#c6d0ce;--sea:#006761;--coral:#a63c29}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:32px clamp(18px,5vw,60px) 65px;overflow-wrap:anywhere}
+header,footer,.meta,dl{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding-bottom:17px;border-bottom:2px solid var(--ink)}
+strong{font-weight:680}
+.brand{font:700 26px Georgia,serif;letter-spacing:-1px}
+.brand svg{vertical-align:-3px;margin-right:9px}
+.tag,dt,th,footer,code,.meta{font:600 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.065em;color:var(--quiet)}
+.tag,dt,th{text-transform:uppercase}
+h1,h2{font-family:Georgia,serif;line-height:1.08;letter-spacing:-.035em;font-weight:400}
+h1{font-size:clamp(40px,7vw,72px);margin:14px 0}
+h2{font-size:clamp(28px,4vw,38px);margin:7px 0 15px}
+.meta{margin-top:32px;justify-content:flex-start}
+.meta b,.go{color:var(--sea)}
+p{max-width:74ch;margin:12px 0;color:var(--quiet)}
+dl{border-block:1px solid var(--hair);padding:20px 0;margin:24px 0 34px}
+dd{font:500 23px/1.45 ui-monospace,Menlo,monospace;margin:4px 0 0}
+section{margin-top:40px}
+figure{margin:20px 0;background:#fffefa;border:1px solid var(--hair);border-radius:8px}
+.scroll{overflow-x:auto}.scroll:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+figure svg{width:100%;display:block}
+figcaption{margin:0 20px;padding:12px 0;border-top:1px solid var(--hair);font-size:14px;color:var(--quiet)}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--hair);vertical-align:top;padding:10px 16px 10px 0}
+td{font-size:15px;min-width:85px}
+td:first-child{min-width:45px}
+pre{background:#142d33;color:#f2f7f3;border-radius:6px;padding:18px 20px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 ui-monospace,monospace}
+details{margin-top:20px;padding:13px 0;border-top:1px solid var(--hair)}
+summary{cursor:pointer;font-weight:650}
+aside{padding:0 16px;border-left:3px solid var(--coral);margin:18px 0}
+.hold,aside strong{color:var(--coral)}
+footer{margin-top:30px;padding-top:14px;border-top:2px solid var(--ink)}
+@media(max-width:560px){dl>div{flex:1 0 41%}dd{font-size:20px}th,td{padding-right:9px}main{padding-top:18px}}
+@media print{body{background:white}figure,dl,tr,aside{break-inside:avoid}.scroll{overflow:visible}figure svg{min-width:0!important}details{display:none}}
+</style></head><body><main>
+<header><span class="brand"><svg width="32" height="26" viewBox="0 0 32 26" aria-hidden="true"><path d="M1 13H10C18 13 14 4 22 4H31M10 13C18 13 14 22 22 22H31" fill="none" stroke="#006761" stroke-width="3"/><circle cx="10" cy="13" r="4" fill="#b74930"/></svg>Passage</span><span class="tag">Migration review / 01</span></header>
+"""
+}
+
+@derive(Copy)
+priv struct Point { priv x: u64, priv y: u64 }
+
+priv fn place(p: passage.Program, at: u64, y: u64, mut cursor: u64, mut slots: Vec<Point>) -> u64 {
+    let ins = p.code[at]
+    let x = cursor
+    if ins.op == "ask" {
+        let left = place(p, ins.no, y + 158, mut cursor, mut slots)
+        let right = place(p, ins.yes, y + 158, mut cursor, mut slots)
+        x = (left + right) / 2
+    } else { cursor += 280 }
+    slots[at] = Point { x, y }
+    x
+}
+
+priv fn edge(a: Point, b: Point, label: str, branch: bool) -> str {
+    let mid = a.y + 71
+    let anchor = if branch { "end" } else { "start" }
+    let offset = if branch { b.x - 10 } else { b.x + 10 }
+    let target = b.y - 46
+    "<path d='M${a.x} ${a.y + 42}V$mid H${b.x}V$target' fill='none' stroke='#456169' stroke-width='2' marker-end='url(#arr)'/><text x='$offset' y='${mid + 22}' text-anchor='$anchor' font-family='monospace' font-size='14' fill='#35545c'>$label</text>"
+}
+
+priv fn short_label(name: str) -> str {
+    if name.len() <= 16 { return name.clone() }
+    "${name[0..13]}…"
+}
+
+priv fn node(p: passage.Program, i: u64, pt: Point) -> str {
+    let ins = p.code[i]
+    let s = "<g transform='translate(${pt.x} ${pt.y})' text-anchor='middle'>"
+    if ins.op == "ask" {
+        let sensor = p.source.probes[ins.query]
+        let fill = if i == 0 { "#ffede5" } else { "#f8f7f2" }
+        let stroke = if i == 0 { "#a63c29" } else { "#455e65" }
+        s.push("<title>${sensor.name}</title><path d='M-132 0 0 -42 132 0 0 42Z' fill='$fill' stroke='$stroke' stroke-width='1.6'/><text y='4' fill='#152b32' font-size='15' font-weight='600'>${short_label(sensor.name)}?</text>")
+    } else {
+        let held = ins.op == "reconcile"
+        let title = if held { "Reconcile" } else { "Transfer" }
+        let sub = if held { "No automatic move" } else { "${p.source.contracts.len() - ins.order.len()} kept · ${ins.order.len()} pending" }
+        let fill = if held { "#fff1e8" } else { "#e1f2eb" }
+        let stroke = if held { "#a63c29" } else { "#006761" }
+        s.push("<rect x='-114' y='-40' rx='20' width='228' height='80' fill='$fill' stroke='$stroke' stroke-width='1.6'/><text y='-5' fill='$stroke' font-weight='650' font-size='19'>$title · $i</text><text y='18' fill='#284149' font-size='14'>$sub</text>")
+    }
+    s.push("</g>")
+    s
+}
+
+priv fn figure(p: passage.Program) -> str {
+    if p.code.len() > 9 { return "<p>See the complete route table below for this larger program.</p>" }
+    let slots = Vec.filled<Point>(p.code.len(), Point { x: 0, y: 0 })
+    let cursor: u64 = 140
+    let _ = place(p, 0, 66, mut cursor, mut slots)
+    let width = cursor - 140
+    let height: u64 = 0
+    for pt in slots { height = std.num.max(height, pt.y + 68) }
+    let minimum = if width <= 560 { width * 2 / 3 } else { width * 4 / 5 }
+    let s = "<figure><div class='scroll' tabindex='0' role='region' aria-label='Decision diagram'><svg style='min-width:${minimum}px;max-width:${width + 100}px;margin:auto' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 $width $height' role='img' aria-labelledby='passage-title passage-desc' font-family='system-ui,sans-serif'><title id='passage-title'>Migration decisions</title><desc id='passage-desc'>Final provider answers select a transfer or a reconciliation, with every route listed below.</desc><defs><marker id='arr' markerWidth='6' markerHeight='6' refX='4' refY='3' orient='auto'><path d='M0 0L5 3L0 6Z' fill='#456169'/></marker></defs>"
+    for i in 0..p.code.len() {
+        let ins = p.code[i]
+        if ins.op == "ask" {
+            s.push(edge(slots[i], slots[ins.no], "NO", false))
+            s.push(edge(slots[i], slots[ins.yes], "YES", true))
+        }
+    }
+    for i in 0..p.code.len() { s.push(node(p, i, slots[i])) }
+    s.push("</svg></div><figcaption>Numbers identify instructions in the checked program. A missing answer stops the run for reconciliation.</figcaption></figure>")
+    s
+}
+
+priv fn render_paths(b: passage.Bridge) -> str {
+    let p = b.program()
+    let c = b.input()
+    let s = "<div class='scroll' tabindex='0' role='region' aria-label='Provider histories'><table><thead><tr><th>Mask</th><th>Provider accepted</th><th>Observation path</th><th>Decision</th><th>Pending</th></tr></thead><tbody>"
+    for world in c.worlds() {
+        let pc: u64 = 0
+        let answers: Vec<str> = []
+        while p.code[pc].op == "ask" {
+            let ins = p.code[pc]
+            let q = p.source.probes[ins.query]
+            let hit: u64 = 0
+            let flag: u64 = 1
+            for effect in p.source.contracts {
+                if q.keys.contains(effect.key) && (flag & world) != 0 { hit += 1 }
+                flag <<= 1
+            }
+            let yes = hit >= q.threshold
+            let label = if yes { "yes" } else { "no" }
+            answers.push("${q.name} $label")
+            pc = if yes { ins.yes } else { ins.no }
+        }
+        let path = if answers.is_empty() { "No query" } else { std.text.join(answers, " → ") }
+        let leaf = p.code[pc]
+        s.push("<tr><td>$world</td><td>${c.describe(world)}</td><td>$path</td>")
+        if leaf.op == "transfer" {
+            s.push("<td class='go'><strong>Transfer · $pc</strong></td><td>${c.describe(c.obligations() ^ leaf.adopt)}</td>")
+        } else {
+            s.push("<td class='hold'><strong>Reconcile · $pc</strong></td><td>${passage.reasons(leaf.reasons)}</td>")
+        }
+        s.push("</tr>")
+    }
+    s.push("</tbody></table></div>")
+    s
+}
+
+priv fn report(b: passage.Bridge) -> str {
+    let p = b.program()
+    let c = b.input()
+    let source = p.source
+    let total = c.worlds().len()
+    let s = styles()
+    s.push("<div class='meta'><b>${source.old.version} → ${source.next.version}</b> / EPOCH ${source.epoch} / ${source.policy}</div>")
+    s.push("<h1>${source.run}</h1><p>One worker history admits <strong>$total</strong> possible provider states. A transfer must preserve completed work and every remaining obligation.</p>")
+    s.push("<dl><div><dt>Can transfer</dt><dd>${p.migratable} / $total</dd></div><div><dt>Worst cost</dt><dd>${p.worst_cost}</dd></div><div><dt>Fixed cost</dt><dd>${p.fixed_cost}</dd></div><div><dt>Old-only keys</dt><dd>${c.describe(c.retained())}</dd></div></dl>")
+    s.push("<section><span class='tag'>01 / After the old generation is sealed</span><h2>Evidence and handoff</h2>")
+    s.push(figure(p))
+    s.push(render_paths(b))
+    s.push("</section><section><span class='tag'>02 / Worker record</span><h2>What survived the upgrade</h2>")
+    s.push("<p>Confirmed <strong>${c.describe(c.completed())}</strong> &nbsp; · &nbsp; Unresolved <strong>${c.describe(c.unknown())}</strong></p>")
+    let log = ""
+    for i in 0..source.history.len() {
+        let e = source.history[i]
+        log.push("$i   ${e.kind}   ${e.key}   ${e.value}\n")
+    }
+    if log.is_empty() { log = "No recorded effects." }
+    s.push("<pre>$log</pre>")
+    if !p.conflicts.is_empty() {
+        let advice = passage.advise(c)
+        let keys = std.text.join(advice.alternatives[0], ", ")
+        s.push("<aside><strong>Additional evidence required</strong><p>A minimum set of direct final receipts covers $keys. This is a requirement on the provider. It grants no permission to assume an outcome.</p></aside>")
+    }
+    s.push("</section><section><span class='tag'>03 / Checked program</span><h2>Work carried forward</h2>")
+    s.push("<pre>${escape(passage.explain(b))}</pre><p>Cost counts declared evidence units. Coverage counts feasible histories with no probability weighting. The transfer installs the remaining work and releases the old generation. It does not certify that the new work has finished.</p>")
+    s.push("<details><summary>Source and effect contracts</summary><pre>${escape(passage.json(source))}</pre></details></section>")
+    s.push("<footer><span>PASSAGE / ${passage.version()}</span><span>OFFLINE ANALYSIS · NO EFFECTS ISSUED</span></footer></main></body></html>")
+    s
+}

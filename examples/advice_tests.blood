@@ -1,0 +1,19 @@
+namespace examples
+
+test "least missing evidence separates actions rather than every physical world" {
+    let blind = passage.advise(passage.prepare(sample("blind")?)?)
+    assert blind.lower_bound_bits == 1
+    assert blind.minimum_receipts == 1
+    assert blind.alternatives[0][0] == "gpu"
+    assert blind.indispensable[0].left == 1
+    assert blind.indispensable[0].right == 3
+    let partial = passage.advise(passage.prepare(sample("partial")?)?)
+    assert partial.minimum_receipts == 2
+    assert partial.lower_bound_bits == 2
+    assert partial.indispensable.len() == 2
+    let keyed = passage.advise(passage.prepare(sample("keyed")?)?)
+    assert keyed.minimum_receipts == 0
+    let strict = passage.advise(passage.prepare(sample("strict")?)?)
+    assert strict.minimum_receipts == 0
+    assert strict.possible_with_full_evidence == 1
+}

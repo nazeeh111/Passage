@@ -1,0 +1,37 @@
+namespace passage
+
+priv fn observed() -> Request {
+    let r = gpu()
+    r.probes.push(Probe { name: "ledger", keys: ["job7"], threshold: 1, cost: 1 })
+    r
+}
+
+test "a saved program cannot smuggle an unsafe action or a different log" {
+    let r = observed()
+    let base = synthesize(prepare(r)?)?
+    let p = base.clone()
+    let _ = load(r, p)?
+    p.code[1].order.clear()
+    assert (try load(r, p)).is_err()
+    p = base.clone()
+    p.code[2].adopt = 0
+    p.code[2].order.push(0)
+    assert (try load(r, p)).is_err()
+    p = base.clone()
+    p.code[0].yes = 0
+    assert (try load(r, p)).is_err()
+    p = base.clone()
+    p.source.epoch += 1
+    assert (try load(r, p)).is_err()
+}
+
+test "witness is independently replayed" {
+    let r = gpu()
+    let base = synthesize(prepare(r)?)?
+    let p = base.clone()
+    p.conflicts[0].right = 0
+    assert (try load(r, p)).is_err()
+    p = base.clone()
+    p.code[0] = Instruction { op: "transfer", adopt: 1 }
+    assert (try load(r, p)).is_err()
+}

@@ -1,0 +1,38 @@
+namespace checks
+
+/// The provider may accept before a timeout or drop the message entirely.
+/// Neither task returns a receipt to the old worker. The upgraded worker can
+/// only resolve the two trials by reading the sealed ledger.
+priv fn run_delivery(accepted: bool, delay: u64) -> u64 needs { std.tasks.Tasks } {
+    scope {
+        let provider = fork {
+            std.tasks.sleep(std.time.nanos(delay)) ?? ()
+            let result: u64 = if accepted { 3 } else { 1 }
+            result
+        }
+        let timeout = fork {
+            std.tasks.sleep(std.time.nanos(50)) ?? ()
+            "timeout"
+        }
+        let worker = std.tasks.Task.join_ok(move timeout)
+        let mask: u64 = std.tasks.Task.join_ok(move provider)
+        if worker != "timeout" { return 0 }
+        mask
+    }
+}
+
+test "deterministic tasks join both sides of a lost acknowledgement before sealing" (seed: u64) {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock } {
+        let r = examples.gpu()
+        let x = passage.experiment(r, .Passage)?
+        let a = x.begin(run_delivery(true, 1 + 10 * (seed % 10)))?
+        let b = x.begin(run_delivery(false, 1 + 10 * (seed % 10)))?
+        assert a.worker() == b.worker()
+        let sealed_a = x.step(a, .Ok)?
+        let sealed_b = x.step(b, .Ok)?
+        assert sealed_a.worker() == sealed_b.worker()
+        assert x.response(sealed_a, .Ok) == "yes"
+        assert x.response(sealed_b, .Ok) == "no"
+        assert x.step(sealed_a, .Ok)?.worker() != x.step(sealed_b, .Ok)?.worker()
+    }
+}

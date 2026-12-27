@@ -1,0 +1,87 @@
+namespace passage
+
+priv fn gate_names(c: Cut, mask: u64) -> str {
+    let names: Vec<str> = []
+    for i in 0..c.rules.len() {
+        if (mask & bit(i)) != 0 { names.push(c.rules[i].gate.clone()) }
+    }
+    std.text.join(names, ",")
+}
+
+priv fn evidence_names(c: Cut, mask: u64) -> str {
+    let names: Vec<str> = []
+    for i in 0..c.sensors.len() {
+        if (mask & bit(i)) != 0 { names.push(c.source.probes[i].name.clone()) }
+    }
+    if names.is_empty() { return "-" }
+    std.text.join(names, ",")
+}
+
+/// Disassemble without consulting an external provider.
+pub fn explain(b: Bridge) -> str {
+    let c = b.cut
+    let p = b.program
+    let r = c.source
+    let text = "PASSAGE / ${r.run}    ${r.old.version} -> ${r.next.version}    epoch ${r.epoch}\n"
+    text.push("known [${c.describe(c.done)}]    unresolved [${c.describe(c.uncertain)}]    old-only [${c.describe(c.retained())}]\n")
+    text.push("coverage ${p.migratable}/${c.worlds.len()} worlds    worst evidence cost ${p.worst_cost}    fixed ${p.fixed_cost} [${evidence_names(c, p.fixed_set)}]\n")
+    text.push("\nSEAL the old generation before reading evidence\n")
+    for i in 0..p.code.len() {
+        let ins = p.code[i]
+        if ins.op == "ask" {
+            let q = r.probes[ins.query]
+            text.push("  $i   ASK ${q.name}   count(${std.text.join(q.keys, ",")}) >= ${q.threshold}   cost ${q.cost}   no -> ${ins.no}   yes -> ${ins.yes}\n")
+        } else if ins.op == "reconcile" {
+            text.push("  $i   RECONCILE   ${reasons(ins.reasons)}\n")
+        } else {
+            text.push("  $i   TRANSFER   adopt [${c.describe(ins.adopt)}]   ensure [${c.describe(ins.ensure)}]\n")
+            for j in ins.order {
+                let contract = r.contracts[j]
+                let wait = c.gates[j] ^ (c.gates[j] & c.granted)
+                let verb = if (ins.ensure & bit(j)) != 0 { "ENSURE" } else { "RUN" }
+                text.push("        $verb ${contract.key}   after [${c.describe(c.deps[j])}]")
+                if wait != 0 { text.push("   await [${gate_names(c, wait)}]") }
+                if (c.retained() & bit(j)) != 0 { text.push("   carry") }
+                text.push("\n")
+            }
+        }
+    }
+    for conflict in p.conflicts {
+        text.push("\nWITNESS   identical worker log   positive probes [${evidence_names(c, conflict.answers)}]\n")
+        text.push("  accepted [${c.describe(conflict.left)}] vs [${c.describe(conflict.right)}]\n")
+        text.push("  differing keys [${c.describe(conflict.left ^ conflict.right)}]\n")
+    }
+    if !p.conflicts.is_empty() {
+        let advice = advise(c)
+        let keys = std.text.join(advice.alternatives[0], ",")
+        let unit = if advice.minimum_receipts == 1 { "bit" } else { "bits" }
+        text.push("\nMINIMUM EXTRA EVIDENCE   ${advice.minimum_receipts} direct status $unit   [$keys]\n")
+        text.push("  A missing or provisional answer still requires reconciliation.\n")
+    }
+    text
+}
+
+/// All consistent provider histories, projected to the identical worker log.
+/// Includes routes through the emitted tree, not an oracle used by the worker.
+pub fn histories(b: Bridge) -> str {
+    let c = b.cut
+    let text = "WORKER / ${c.source.run}\n"
+    for e in c.source.history { text.push("  ${e.kind} ${e.key} ${e.value}\n") }
+    text.push("\nPOSSIBLE PROVIDER HISTORIES\n")
+    for w in c.worlds {
+        text.push("  mask $w   accepted [${c.describe(w)}]")
+        let at: u64 = 0
+        while b.program.code[at].op == "ask" {
+            let ins = b.program.code[at]
+            let yes = outcome(c, w, ins.query)
+            let answer = if yes { "yes" } else { "no" }
+            text.push("   ${c.source.probes[ins.query].name}=$answer")
+            at = if yes { ins.yes } else { ins.no }
+        }
+        let leaf = b.program.code[at]
+        if leaf.op == "transfer" {
+            text.push("   -> adopt [${c.describe(leaf.adopt)}]   pending [${c.describe(c.all ^ leaf.adopt)}]\n")
+        } else { text.push("   -> reconcile (${reasons(leaf.reasons)})\n") }
+    }
+    text
+}

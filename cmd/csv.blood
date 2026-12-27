@@ -1,0 +1,13 @@
+namespace passage_cli
+
+/// All columns are generated numbers, flags or fixed protocol vocabulary.
+/// input_index refers to the request's position on the command line.
+priv fn csv(report: passage.Comparison) -> str {
+    let s = "input_index,strategy,scenario,initial,horizon,elapsed,retired_at,duplicates,attempted,accepted,required,stranded,quarantined,false_success,unsafe_run,verdict\n"
+    for row in report.rows {
+        s.push("${row.input_index},${row.strategy},${row.scenario},${row.initial},${report.horizon},${row.elapsed},${row.retired_at},")
+        s.push("${row.duplicate_acceptances},${row.attempted},${row.accepted},${row.required},${row.stranded},")
+        s.push("${row.quarantined},${row.false_success},${row.unsafe_run},${row.verdict}\n")
+    }
+    s
+}

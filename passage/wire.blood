@@ -1,0 +1,45 @@
+namespace passage
+
+// JSON derives decode typed values. Also compare their shape to the canonical
+// encoding, so an ignored typo or duplicate field cannot weaken a contract.
+priv fn same_shape(raw: std.json.Cursor, typed: std.json.Cursor) -> bool fails { std.json.Bad } {
+    let kind = raw.kind()?
+    if kind != typed.kind()? { return false }
+    let a = raw
+    let b = typed
+    if kind is .Object {
+        let seen: Set<str> = []
+        while a.next_field()? is .Some(f) {
+            let key = f.key_str()?
+            if !seen.insert(key.clone()) { return false }
+            let .Some(value) = typed.get_field(key)? else { return false }
+            if !same_shape(f.value, value)? { return false }
+        }
+        while b.next_field()? is .Some(g) {
+            if !seen.contains(g.key_str()?) { return false }
+        }
+    } else if kind is .Array {
+        while a.next_elem()? is .Some(v) {
+            let .Some(other) = b.next_elem()? else { return false }
+            if !same_shape(v, other)? { return false }
+        }
+        if b.next_elem()?.is_some() { return false }
+    }
+    true
+}
+
+/// Read a complete, explicitly shaped Passage JSON value in any field order.
+pub fn decode<T: std.Json>(text: str) -> T fails { Invalid } {
+    let result = std.json.decode<T>(text) catch {
+        e => fail invalid("JSON byte ${e.at}: expected ${e.expected}")
+    }
+    let encoded = std.json.encode(result)
+    let same = same_shape(std.json.Cursor.new(text), std.json.Cursor.new(encoded)) ?? false
+    if !same { fail invalid("missing, duplicate, unknown or mistyped JSON field") }
+    result
+}
+
+pub fn json<T: std.Json>(value: T) -> str {
+    let text = std.json.encode(value)
+    std.json.format_pretty(text) ?? text.clone()
+}

@@ -1,0 +1,94 @@
+namespace passage
+
+priv fn respond(mut s: Session, result: str) fails { Invalid } {
+    let r = Reply { command: s.command(), result: result.clone(), evidence: "token-${s.revision()}" }
+    s.record(r)?
+}
+
+test "a durable intent is inspected on restart, never blindly redelivered" {
+    let req = observed()
+    let s = start(compile(req)?)
+    respond(mut s, "sealed")?
+    respond(mut s, "no")?
+    respond(mut s, "installed")?
+    assert s.state().retired()
+    respond(mut s, "prepared")?
+    assert s.command().action == "submit"
+    let log = std.json.decode<Journal>(std.json.encode(s.journal()))?
+    let reboot = recover(req, log)?
+    assert reboot.command().action == "inspect"
+    respond(mut reboot, "found")?
+    assert reboot.state().stage() is .Complete
+    let dropped = recover(req, log)?
+    respond(mut dropped, "absent")?
+    assert dropped.state().stage() is .Prepare
+    respond(mut dropped, "prepared")?
+    respond(mut dropped, "accepted")?
+    assert dropped.state().stage() is .Complete
+}
+
+test "stale answers are rejected without advancing and missing evidence cannot migrate" {
+    let s = start(compile(observed())?)
+    respond(mut s, "sealed")?
+    let reply = Reply { command: s.command(), result: "yes", evidence: "receipt" }
+    reply.command.epoch += 1
+    assert (try s.record(reply)).is_err()
+    assert s.revision() == 1
+    respond(mut s, "unknown")?
+    assert !s.state().retired()
+    assert s.state().stage() is .Reconcile
+}
+
+test "hidden acceptance skips submit and a new grant gates only uncompleted work" {
+    let r = observed()
+    r.next.steps[0].gates.push("finance-v2")
+    let old = start(compile(r)?)
+    respond(mut old, "sealed")?
+    respond(mut old, "yes")?
+    respond(mut old, "installed")?
+    assert old.state().stage() is .Complete
+    let fresh = start(compile(r)?)
+    respond(mut fresh, "sealed")?
+    respond(mut fresh, "no")?
+    respond(mut fresh, "installed")?
+    assert fresh.command().rule == "finance-v2"
+    assert (try respond(mut fresh, "accepted")).is_err()
+    respond(mut fresh, "grant")?
+    assert fresh.state().stage() is .Prepare
+    r.policy = "strict"
+    let strict_run = start(compile(r)?)
+    respond(mut strict_run, "sealed")?
+    respond(mut strict_run, "yes")?
+    assert strict_run.state().stage() is .Reconcile
+}
+
+priv layer NoEvidence: Port {
+    fn perform(_source: Request, command: Command) -> Reply {
+        Reply { command: command.clone(), result: "unknown", evidence: "unavailable" }
+    }
+}
+
+priv layer RefuseWrite: Ledger {
+    fn append(_source: Request, _record: Reply, _next: State) fails { Invalid } {
+        fail invalid("write refused")
+    }
+}
+
+priv layer Recorded: Ledger {
+    fn append(_source: Request, _record: Reply, _next: State) {}
+}
+
+test "replaceable ledger fails closed before exposing work" {
+    let s = start(compile(observed())?)
+    provide { NoEvidence, RefuseWrite } {
+        assert (try tick(mut s)).is_err()
+    }
+    assert s.revision() == 0
+    assert s.command().action == "reload"
+    let fresh = start(compile(observed())?)
+    provide { NoEvidence, Recorded } {
+        assert (try tick(mut s)).is_err()
+        tick(mut fresh)?
+    }
+    assert fresh.state().stage() is .Reconcile
+}

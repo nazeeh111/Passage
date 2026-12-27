@@ -1,0 +1,34 @@
+namespace examples
+
+test "GPU histories have the same prefix and different first obligations" {
+    let s = passage.start(passage.compile(gpu())?)
+    assert s.command().action == "seal"
+    let held = passage.compile(sample("blind")?)?
+    assert held.program().conflicts.len() == 1
+    assert held.input().describe(held.input().retained()) == "release"
+    let admitted = passage.compile(gpu())?
+    assert admitted.program().code[1].order[0] == 1
+    assert admitted.program().code[2].order[0] == 2
+    assert passage.explain(admitted).contains("budget-v2")
+    assert passage.histories(admitted).contains("sealed-queue=yes")
+}
+
+test "adaptive evidence strictly beats the least fixed set" {
+    let b = passage.compile(adaptive())?
+    assert b.program().worst_cost == 2
+    assert b.program().fixed_cost == 3
+    assert b.program().migratable == 4
+    let partial = passage.compile(sample("partial")?)?
+    assert partial.program().migratable == 1
+    assert partial.program().conflicts.len() == 1
+}
+
+test "wire round trips and rejects a misspelled contract" {
+    let r = gpu()
+    let text = passage.json(r)
+    assert passage.decode<passage.Request>(text)? == r
+    assert (try passage.decode<passage.Request>(text.replace("recovery", "recovry"))).is_err()
+    let extra = "{\"extra\":3,"
+    let changed = "${extra}${text[1..]}"
+    assert (try passage.decode<passage.Request>(changed)).is_err()
+}

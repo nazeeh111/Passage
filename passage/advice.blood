@@ -1,0 +1,124 @@
+namespace passage
+
+/// Contract design aid only. Suggested singleton receipts are hypothetical.
+/// This does not grant a capability or change an executable decision.
+@derive(Eq, std.Json)
+pub struct Advice {
+    pub unresolved_classes: u64
+    pub lower_bound_bits: u64
+    pub separated_worlds: Vec<u64>
+    pub minimum_receipts: u64
+    pub alternatives: Vec<Vec<str>>
+    pub indispensable: Vec<Witness>
+    pub possible_with_full_evidence: u64
+}
+
+priv fn difference(c: Cut, left: u64, right: u64, sig: u64) -> Witness {
+    Witness { left: c.worlds[left], right: c.worlds[right], answers: sig }
+}
+
+priv fn receipt_names(c: Cut, mask: u64) -> Vec<str> {
+    let result: Vec<str> = []
+    for i in 0..c.source.contracts.len() {
+        if (mask & bit(i)) != 0 { result.push(c.source.contracts[i].key.clone()) }
+    }
+    result
+}
+
+priv fn covers(pairs: Vec<Witness>, mask: u64) -> bool {
+    for pair in pairs {
+        if ((pair.left ^ pair.right) & mask) == 0 { return false }
+    }
+    true
+}
+
+/// Greedily extract a clique of incompatible worlds. The clique itself is a
+/// checkable lower-bound certificate. Minimum direct receipts are exact even
+/// when the clique bound is loose.
+priv fn separated(c: Cut, graph: Vec<u64>, group: u64) -> Vec<u64> {
+    let pool = group
+    let result: Vec<u64> = []
+    while pool != 0 {
+        let winner: u64 = 0
+        let best: u64 = 0
+        for i in 0..graph.len() {
+            if (pool & bit(i)) == 0 { continue }
+            let score = 1 + count(pool & graph[i])
+            if score > best {
+                winner = i
+                best = score
+            }
+        }
+        result.push(c.worlds[winner])
+        pool &= graph[winner]
+    }
+    result
+}
+
+/// Minimize supplemental, authoritative status bits over unresolved effects.
+pub fn advise(c: Cut) -> Advice {
+    let pairs: Vec<Witness> = []
+    let rejected: Vec<u64> = []
+    let signatures: Vec<u64> = []
+    let possible: u64 = 0
+    for w in c.worlds {
+        signatures.push(signature(c, w))
+        let reason = blocked(c, w)
+        if reason == 0 { possible += 1 }
+        rejected.push(reason)
+    }
+    let graph = conflicts(c, rejected)
+    let certificate: Vec<u64> = []
+    let bits: u64 = 0
+    let unresolved: u64 = 0
+    let visited: Set<u64> = []
+    for i in 0..c.worlds.len() {
+        let sig = signatures[i]
+        if !visited.insert(sig) { continue }
+        let group: u64 = 0
+        for j in i..c.worlds.len() {
+            if signatures[j] != sig { continue }
+            group |= bit(j)
+            for k in (j + 1)..c.worlds.len() {
+                if signatures[k] == sig && (graph[j] & bit(k)) != 0 { pairs.push(difference(c, j, k, sig)) }
+            }
+        }
+        let clique = separated(c, graph, group)
+        if clique.len() > 1 { unresolved += 1 }
+        while bit(bits) < clique.len() { bits += 1 }
+        if clique.len() > certificate.len() { certificate = clique }
+    }
+    let sets: Vec<u64> = []
+    let best = count(c.uncertain)
+    // Enumerate only submasks of unresolved effects, at most 64 candidates.
+    let subset = c.uncertain
+    loop {
+        let size = count(subset)
+        if size <= best && covers(pairs, subset) {
+            if size < best {
+                best = size
+                sets.clear()
+            }
+            sets.push(subset)
+        }
+        if subset == 0 { break }
+        subset = (subset - 1) & c.uncertain
+    }
+    let result = Advice {
+        unresolved_classes: unresolved, lower_bound_bits: bits, separated_worlds: certificate, minimum_receipts: best
+        alternatives: [], indispensable: [], possible_with_full_evidence: possible
+    }
+    for mask in sets { result.alternatives.push(receipt_names(c, mask)) }
+    // For each selected key give a collision if that key alone is removed
+    // from the first optimum. The original probes agree in both worlds.
+    for i in 0..c.source.contracts.len() {
+        if (sets[0] & bit(i)) == 0 { continue }
+        for pair in pairs {
+            if ((pair.left ^ pair.right) & sets[0]) == bit(i) {
+                result.indispensable.push(pair)
+                break
+            }
+        }
+    }
+    result
+}

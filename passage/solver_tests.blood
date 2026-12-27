@@ -1,0 +1,33 @@
+namespace passage
+
+test "compiler refuses to guess, but a keyed retry needs no extra observation" {
+    let r = gpu()
+    let held = synthesize(prepare(r)?)?
+    assert held.code.len() == 1
+    assert held.code[0].op == "reconcile"
+    assert held.conflicts.len() == 1
+    assert held.migratable == 0
+    r.contracts[0].mode = "keyed"
+    let safe = synthesize(prepare(r)?)?
+    assert safe.code.len() == 1
+    assert safe.code[0].ensure == 1
+    assert safe.migratable == 2
+}
+
+test "one bit separates both worlds and the cheapest equivalent instrument wins" {
+    let r = gpu()
+    r.probes = [
+        Probe { name: "expensive", keys: ["job7"], threshold: 1, cost: 50 }
+        Probe { name: "ledger", keys: ["job7"], threshold: 1, cost: 2 }
+    ]
+    let p = synthesize(prepare(r)?)?
+    assert p.worst_cost == 2
+    assert p.fixed_cost == 2
+    assert p.fixed_set == 2
+    assert p.code[0].query == 1
+    assert p.code[1].order.len() == 1
+    assert p.code[2].adopt == 1
+    assert p.code[2].order.is_empty()
+    assert p.migratable == 2
+    assert std.json.decode<Program>(std.json.encode(p))? == p
+}

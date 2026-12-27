@@ -1,0 +1,22 @@
+namespace examples
+
+test "64 distinct handoffs attain the information bound and survive a wire round trip" {
+    let r = frontier()
+    let b = passage.compile(r)?
+    assert b.program().migratable == 64
+    assert b.program().code.len() == 127
+    assert b.program().worst_cost == 6
+    assert b.program().fixed_cost == 6
+    let restored = passage.decode<passage.Program>(passage.json(b.program()))?
+    let _ = passage.load(r, restored)?
+}
+
+test "gate waits do not starve unrelated ready obligations" {
+    let r = adaptive()
+    r.history.clear()
+    r.next.steps[0].gates.push("new-rule")
+    let x = passage.experiment(r, .Passage)?
+    let a = x.step(x.begin(0)?, .Ok)?
+    let b = x.step(a, .Ok)?
+    assert x.action(b) == "prepare B"
+}

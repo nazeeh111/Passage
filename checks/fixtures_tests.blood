@@ -1,0 +1,42 @@
+namespace checks
+
+test "all shipped input records match their typed Blood examples" {
+    provide { std.sys.SystemFs } {
+        let names: Vec<str> = [
+            "gpu", "blind", "keyed", "strict", "opaque", "adaptive", "partial", "overlap", "collision", "rename", "frontier"
+        ]
+        for name in names {
+            let source = std.sys.Fs.read_text("cases/$name.json")?
+            let r = passage.decode<passage.Request>(source)?
+            assert examples.sample(name)? == r
+            let _ = passage.compile(r)?
+        }
+    }
+}
+
+test "provided seal and finding preserve a blind journal and create a different epoch" {
+    provide { std.sys.SystemFs } {
+        let r = examples.sample("blind")?
+        let reply = passage.decode<passage.Reply>(std.sys.Fs.read_text("cases/seal.json")?)?
+        let findings = passage.decode<Vec<passage.Finding>>(std.sys.Fs.read_text("cases/findings.json")?)?
+        let held = passage.start(passage.compile(r)?)
+        held.record(reply)?
+        assert held.state().stage() is .Reconcile
+        let journal = held.journal()
+        let fresh = passage.reconcile(r, journal, findings)?
+        assert fresh.epoch == r.epoch + 1
+        assert passage.prepare(fresh)?.completed() == 3
+        assert held.journal() == journal
+    }
+}
+
+test "the example roster binds a closed generation to its exact source" {
+    provide { std.sys.SystemFs } {
+        let roster = passage.decode<passage.Fleet>(std.sys.Fs.read_text("cases/roster.json")?)?
+        assert roster.runs.len() == 1
+        assert roster.runs[0] == examples.gpu()
+        let report = passage.drain(roster, [])?
+        assert report.admission_closed
+        assert !report.may_retire
+    }
+}

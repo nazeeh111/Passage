@@ -1,0 +1,48 @@
+namespace examples
+
+test "a positive prerequisite receipt enables an otherwise unsafe keyed ensure" {
+    let r = adaptive()
+    r.contracts[1].mode = "keyed"
+    r.next.steps[1].after.push("A")
+    r.probes = [passage.Probe { name: "A-status", keys: ["A"], threshold: 1, cost: 1 }]
+    let b = passage.compile(r)?
+    assert b.program().migratable == 2
+    assert b.program().code[1].op == "reconcile"
+    assert b.program().code[2].adopt == 1
+    assert b.program().code[2].ensure == 2
+    assert passage.advise(b.input()).minimum_receipts == 1
+    let x = passage.experiment(r, .Passage)?
+    let explored = passage.explore(x, 1000)?
+    assert explored.counterexample.is_none()
+    assert explored.completions == 2
+    // With both keyed, {A} is compatible with {} and {A,B}. The extremes
+    // cannot share a leaf. Treating compatibility as transitive is unsound.
+    r.contracts[0].mode = "keyed"
+    r.probes.clear()
+    assert passage.compile(r)?.program().migratable == 0
+}
+
+test "the synthetic summary distinguishes an unsafe short handoff from retirement" {
+    let result = passage.compare([gpu()], 2)?
+    let text = passage.table(result)
+    assert !text.contains("fleet")
+    assert text.contains("Pin finishes only old obligations")
+    assert result.summary[5].unsafe_runs == 8
+    assert result.summary[5].retired == 16
+}
+
+test "a conflict disqualifies the whole answer class, including its compatible middle world" {
+    let r = sample("collision")?
+    let b = passage.compile(r)?
+    assert b.program().migratable == 1
+    assert b.program().code[2].op == "reconcile"
+    let advice = passage.advise(b.input())
+    assert advice.minimum_receipts == 1
+    assert advice.alternatives.len() == 2
+    let x = passage.experiment(r, .Passage)?
+    for w in 1..4 {
+        let run = passage.measure(x, w, .Clean, 100)?
+        assert run.quarantined
+        assert run.retired_at == 0
+    }
+}

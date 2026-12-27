@@ -1,0 +1,70 @@
+namespace examples
+
+test "portable lower bounds match each executable and the best static set" {
+    let names: Vec<str> = ["gpu", "blind", "strict", "keyed", "partial", "overlap", "adaptive", "frontier"]
+    for name in names {
+        let r = sample(name)?
+        let b = passage.compile(r)?
+        let proof = passage.prove_price(b.input())?
+        let loaded = passage.decode<passage.CostProof>(passage.json(proof))?
+        passage.check_price(b, loaded)?
+    }
+}
+
+test "the adversary must answer every cheaper question with a real lower bound" {
+    let b = passage.compile(adaptive())?
+    let original = passage.prove_price(b.input())?
+    let proof = original.clone()
+    let last = proof.challenges.len() - 1
+    assert proof.challenges[last].lower == 2
+    proof.challenges[last].lower = 3
+    assert (try passage.check_price(b, proof)).is_err()
+    proof = original.clone()
+    proof.challenges[0].right = 99
+    assert (try passage.check_price(b, proof)).is_err()
+    proof = original.clone()
+    proof.challenges[last].choose_yes |= 8
+    assert (try passage.check_price(b, proof)).is_err()
+    proof.challenges.clear()
+    assert (try passage.check_price(b, proof)).is_err()
+}
+
+test "a safe but overpriced program passes safety and fails cost validation" {
+    let r = gpu()
+    r.probes.push(passage.Probe { name: "premium", keys: ["gpu"], threshold: 1, cost: 5 })
+    let c = passage.prepare(r)?
+    let p = passage.synthesize(c)?
+    p.code[0].query = 1
+    p.worst_cost = 5
+    p.fixed_cost = 5
+    p.fixed_set = 2
+    let valid = passage.load(r, p)?
+    let proof = passage.prove_price(c)?
+    assert (try passage.check_price(valid, proof)).is_err()
+}
+
+test "an overpriced adaptive tree cannot borrow the genuine fixed optimum" {
+    let r = adaptive()
+    let c = passage.prepare(r)?
+    let p = passage.synthesize(c)?
+    let leaves = p.code.clone()
+    // Ask any. For a positive answer ask both, then A if exactly one.
+    p.code = [
+        passage.Instruction { op: "ask", query: 1, no: 1, yes: 2 }
+        leaves[2].clone()
+        passage.Instruction { op: "ask", query: 2, no: 3, yes: 6 }
+        passage.Instruction { op: "ask", query: 0, no: 4, yes: 5 }
+        leaves[3].clone(), leaves[5].clone(), leaves[6].clone()
+    ]
+    p.worst_cost = 3
+    assert p.fixed_cost == 3
+    let b = passage.load(r, p)?
+    let proof = passage.prove_price(c)?
+    let last = proof.challenges.len() - 1
+    proof.challenges[last].lower = 3
+    let reason = try {
+        passage.check_price(b, proof)?
+        "accepted"
+    } catch { passage.Invalid { message } => message }
+    assert reason == "insufficient child price bound"
+}

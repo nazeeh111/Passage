@@ -1,0 +1,33 @@
+namespace passage
+
+/// Ports are capabilities. The migration compiler cannot see this service.
+/// A host must bind commands to its sealed request, verify evidence, and
+/// enforce exclusive generation ownership on both queries and submissions.
+pub service Port {
+    fn perform(source: Request, command: Command) -> Reply fails { Invalid }
+}
+
+/// Compare-and-append under the run's lease. Installing a residual and the
+/// corresponding "installed" record is a single atomic ownership change.
+pub service Ledger {
+    fn append(source: Request, record: Reply, next: State) fails { Invalid }
+}
+
+/// Persist before exposing the next command. A failed append may have committed.
+/// Discard this session and recover from the authoritative log on any failure.
+pub fn tick(mut s: Session) needs { Port, Ledger } fails { Invalid } {
+    if s.poisoned { fail invalid("reload the authoritative journal after a failed operation") }
+    if s.state.terminal() { fail invalid("terminal session") }
+    let cmd = s.command()
+    s.poisoned = true
+    if s.restarted {
+        Ledger.append(s.bridge.cut.source, s.records[s.records.len() - 1], s.state)?
+        s.restarted = false
+    }
+    let reply = Port.perform(s.bridge.cut.source, cmd)?
+    let n = check_reply(s, reply)?
+    Ledger.append(s.bridge.cut.source, reply, n)?
+    s.records.push(reply)
+    s.state = n
+    s.poisoned = false
+}

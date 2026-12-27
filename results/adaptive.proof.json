@@ -1,0 +1,47 @@
+{
+  "format": "passage-cost/1",
+  "challenges": [
+    {
+      "belief": 5,
+      "lower": 1,
+      "left": 0,
+      "right": 2,
+      "choose_yes": 0
+    },
+    {
+      "belief": 10,
+      "lower": 1,
+      "left": 1,
+      "right": 3,
+      "choose_yes": 0
+    },
+    {
+      "belief": 6,
+      "lower": 1,
+      "left": 1,
+      "right": 2,
+      "choose_yes": 0
+    },
+    {
+      "belief": 14,
+      "lower": 2,
+      "left": 1,
+      "right": 2,
+      "choose_yes": 1
+    },
+    {
+      "belief": 7,
+      "lower": 2,
+      "left": 0,
+      "right": 1,
+      "choose_yes": 2
+    },
+    {
+      "belief": 15,
+      "lower": 2,
+      "left": 0,
+      "right": 1,
+      "choose_yes": 2
+    }
+  ]
+}

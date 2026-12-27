@@ -1,0 +1,90 @@
+namespace passage
+
+/// Portable instructions. Children of an ask are contiguous no/yes subtrees.
+/// A transfer imports durable facts and issues a one-use residual schedule.
+@derive(Eq, std.Json)
+pub struct Instruction {
+    pub op: str
+    pub query: u64 = 0
+    pub no: u64 = 0
+    pub yes: u64 = 0
+    pub adopt: u64 = 0
+    pub ensure: u64 = 0
+    pub order: Vec<u64> = []
+    pub reasons: u64 = 0
+}
+
+/// Two possible acceptance masks with identical answers to every available query.
+@derive(Copy, Eq, std.Json)
+pub struct Witness {
+    pub left: u64
+    pub right: u64
+    pub answers: u64
+}
+
+@derive(Eq, std.Json)
+pub struct Program {
+    pub format: str
+    pub source: Request
+    pub code: Vec<Instruction>
+    pub worst_cost: u64
+    pub fixed_cost: u64
+    pub fixed_set: u64
+    pub migratable: u64
+    pub conflicts: Vec<Witness>
+}
+
+/// A bridge owns the trusted source and a checked executable program.
+pub struct Bridge {
+    priv cut: Cut
+    priv program: Program
+}
+
+pub fn Bridge.input(b: Bridge) -> view Cut { b.cut }
+pub fn Bridge.program(b: Bridge) -> view Program { b.program }
+
+priv const AMBIGUOUS: u64 = 1
+priv const HISTORY_POLICY: u64 = 2
+priv const ORDER_CYCLE: u64 = 4
+
+pub fn reasons(mask: u64) -> str {
+    let s: Vec<str> = []
+    if (mask & AMBIGUOUS) != 0 { s.push("indistinguishable outcomes") }
+    if (mask & HISTORY_POLICY) != 0 { s.push("historical policy conflict") }
+    if (mask & ORDER_CYCLE) != 0 { s.push("cyclic residual obligations") }
+    std.text.join(s, ", ")
+}
+
+priv fn outcome(c: Cut, world: u64, probe: u64) -> bool {
+    count(world & c.sensors[probe]) >= c.source.probes[probe].threshold
+}
+
+priv fn signature(c: Cut, world: u64) -> u64 {
+    let answers: u64 = 0
+    for j in 0..c.sensors.len() {
+        if outcome(c, world, j) { answers |= bit(j) }
+    }
+    answers
+}
+
+priv fn universe(n: u64) -> u64 {
+    if n == 64 { return std.u64.MAX }
+    bit(n) - 1
+}
+
+/// A single uniform transfer exists iff all different acceptances can be
+/// normalized by an already-authorized submit-or-return operation.
+priv fn transfer(c: Cut, group: u64) -> Instruction {
+    let must = c.all
+    let may: u64 = 0
+    for i in 0..c.worlds.len() {
+        if (group & bit(i)) != 0 {
+            must &= c.worlds[i]
+            may |= c.worlds[i]
+        }
+    }
+    Instruction {
+        op: "transfer", adopt: must, ensure: may ^ must
+        order: schedule(c.deps, c.all, must)
+    }
+}

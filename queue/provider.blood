@@ -1,0 +1,123 @@
+namespace queue_demo
+
+@derive(Eq, std.Json)
+priv struct Receipt {
+    priv key: str
+    priv body: str
+    priv token: str
+}
+
+@derive(Eq, std.Json)
+priv struct Queue {
+    priv run: str
+    priv epoch: u64
+    priv receipts: Vec<Receipt>
+    priv calls: u64
+}
+
+@derive(Eq, std.Json)
+priv struct Authorization {
+    priv run: str
+    priv epoch: u64
+    priv grants: Vec<passage.Rule>
+}
+
+// Reference an immutable row of this run's append-only queue. Including the
+// payload or effect key can exceed the wire limit. Reserve every imported
+// token, including ones that happen to look like generated row references.
+// Older provider tokens stay untouched. Inspection can name their row even
+// when an old raw token is too long or collides with a historical receipt.
+priv fn reference(q: Queue, slot: u64) -> str {
+    let nonce: u64 = 0
+    loop {
+        let candidate = "row-$slot-$nonce"
+        let available = for i in 0..q.receipts.len() {
+            if i != slot && q.receipts[i].token == candidate { break false }
+        } else { true }
+        if available { return candidate }
+        nonce += 1
+    }
+}
+
+priv fn lookup(q: Queue, key: str) -> Option<str> {
+    for i in 0..q.receipts.len() {
+        if q.receipts[i].key == key { return .Some(reference(q, i)) }
+    }
+    .None
+}
+
+/// Local provider transaction. The old generation loses the right to commit
+/// when seal advances epoch. A single-shot duplicate really adds a receipt.
+priv fn accept(mut q: Queue, cmd: passage.Command, contract: passage.Contract) -> str fails { passage.Invalid } {
+    if q.run != cmd.run || q.epoch != cmd.epoch { fail error("stale provider generation") }
+    if contract.key != cmd.key || contract.provider != cmd.provider || contract.body != cmd.body {
+        fail error("bad operation binding")
+    }
+    if q.calls == std.u64.MAX { fail error("queue call count exhausted") }
+    q.calls += 1
+    if contract.mode == "keyed" {
+        if lookup(q, cmd.key) is .Some(token) { return token }
+    }
+    let token = reference(q, q.receipts.len())
+    q.receipts.push(Receipt { key: cmd.key.clone(), body: cmd.body.clone(), token: token.clone() })
+    token
+}
+
+priv fn reply(cmd: passage.Command, result: str, evidence: str) -> passage.Reply {
+    passage.Reply { command: cmd.clone(), result: result.clone(), evidence: evidence.clone() }
+}
+
+priv fn approve(cmd: passage.Command, auth: Authorization) -> passage.Reply fails { passage.Invalid } {
+    if auth.run != cmd.run || auth.epoch != cmd.epoch { fail error("misbound authorization file") }
+    for rule in auth.grants {
+        if rule.key == cmd.key && rule.gate == cmd.rule { return reply(cmd, "grant", "policy-${cmd.revision}") }
+    }
+    reply(cmd, "deny", "policy-denied")
+}
+
+/// Provider and worker use different durable files. A failure immediately
+/// after writing the provider file leaves the caller with an open send.
+priv layer LocalQueue(move path: str, move auth: Authorization, interrupt: bool): passage.Port needs { std.sys.Fs } {
+    fn perform(source: passage.Request, command: passage.Command) -> passage.Reply fails { passage.Invalid } {
+        let q = read<Queue>(path)?
+        if q.run != source.run || command.epoch != source.epoch { fail error("mismatched queue") }
+        if command.action == "seal" {
+            if q.epoch == source.epoch - 1 {
+                q.epoch = source.epoch
+                write(path, q)?
+            }
+            if q.epoch != source.epoch { fail error("cannot seal stale run") }
+            return reply(command, "sealed", "barrier-${q.epoch}")
+        }
+        if q.epoch != source.epoch { fail error("unsealed request") }
+        if command.action == "ask" {
+            for p in source.probes {
+                if p.name != command.probe { continue }
+                let n: u64 = 0
+                for key in p.keys {
+                    if lookup(q, key).is_some() { n += 1 }
+                }
+                let answer = if n >= p.threshold { "yes" } else { "no" }
+                return reply(command, answer, "snapshot-${command.revision}")
+            }
+        }
+        if command.action == "transfer" { return reply(command, "installed", "handoff-${q.epoch}") }
+        if command.action == "approve" { return approve(command, auth)? }
+        if command.action == "prepare" { return reply(command, "prepared", "intent-${command.revision}") }
+        for contract in source.contracts {
+            if contract.key != command.key { continue }
+            if command.action == "submit" {
+                let token = accept(mut q, command, contract)?
+                write(path, q)?
+                if interrupt { fail error("interrupted after queue commit") }
+                return reply(command, "accepted", token)
+            }
+            if command.action == "inspect" {
+                if contract.recovery == "opaque" { return reply(command, "unknown", "opaque") }
+                if lookup(q, command.key) is .Some(token) { return reply(command, "found", token) }
+                return reply(command, "absent", "closed-${command.revision}")
+            }
+        }
+        fail error("unknown operation")
+    }
+}

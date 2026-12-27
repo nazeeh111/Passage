@@ -1,0 +1,53 @@
+namespace examples
+
+test "matched controls distinguish early retirement, false completion and real duplicate work" {
+    let requests: Vec<passage.Request> = [gpu(), adaptive()]
+    let report = passage.compare(requests, 100)?
+    assert report.rows.len() == 288
+    for i in 0..4 {
+        assert report.summary[i].duplicates == 0
+        assert report.summary[i].unsafe_runs == 0
+    }
+    assert report.summary[0].retirement_sum < report.summary[2].retirement_sum
+    assert report.summary[0].retirement_sum < report.summary[1].retirement_sum
+    assert report.summary[4].duplicates > 0
+    assert report.summary[5].false_success > 0
+}
+
+test "pins drain only on v1 completion, without silently requiring v2 work" {
+    let r = gpu()
+    let pinned = passage.measure(passage.experiment(r, .Pin)?, 1, .Clean, 100)?
+    let moved = passage.measure(passage.experiment(r, .Passage)?, 1, .Clean, 100)?
+    assert pinned.required == 15
+    assert moved.required == 31
+    assert pinned.retired_at == pinned.elapsed
+    assert moved.retired_at < moved.elapsed
+    assert moved.retired_at < pinned.retired_at
+    assert moved.accepted == moved.required
+}
+
+test "manual direct lookup and optimal fixed sensing are separate matched controls" {
+    let r = adaptive()
+    let expected: Vec<u64> = [4, 12, 5]
+    let methods: Vec<passage.Strategy> = [.Passage, .Manual, .Fixed]
+    for i in 0..methods.len() {
+        let x = passage.experiment(r, methods[i])?
+        let run = passage.measure(x, 0, .Clean, 100)?
+        assert run.retired_at == expected[i]
+        let search = passage.explore(x, 1000)?
+        assert search.counterexample.is_none()
+    }
+    let partial = sample("partial")?
+    let manual = passage.measure(passage.experiment(partial, .Manual)?, 0, .Clean, 100)?
+    let fixed = passage.measure(passage.experiment(partial, .Fixed)?, 0, .Clean, 100)?
+    assert manual.quarantined
+    assert !fixed.stranded
+}
+
+test "unconfirmed completion is distinct from a missing provider effect" {
+    let result = passage.compare([sample("overlap")?], 100)?
+    let pinned = result.summary[1]
+    assert pinned.stranded == 4
+    assert pinned.unconfirmed == 1
+    assert result.summary[0].unconfirmed == 0
+}

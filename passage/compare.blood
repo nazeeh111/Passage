@@ -1,0 +1,190 @@
+namespace passage
+
+/// Matched synthetic schedules. Faults follow each logical effect, not a
+/// global step number that would punish one strategy for asking more probes.
+@derive(Copy, Eq, Show)
+pub enum Scenario { Clean, PreparedCrash, LostAck, LostRequest, Twice, SlowApproval, NoEvidence, Denied }
+
+pub fn Scenario.name(case: Scenario) -> str {
+    match case {
+        .Clean => "clean", .PreparedCrash => "prepared-crash", .LostAck => "lost-ack"
+        .LostRequest => "lost-request", .Twice => "two-losses", .SlowApproval => "slow-approval"
+        .NoEvidence => "probe-outage", .Denied => "denied"
+    }
+}
+
+pub fn scenarios() -> Vec<Scenario> {
+    [.Clean, .PreparedCrash, .LostAck, .LostRequest, .Twice, .SlowApproval, .NoEvidence, .Denied]
+}
+
+@derive(Eq, std.Json)
+pub struct Observation {
+    pub input_index: u64 = 0
+    pub run: str
+    pub strategy: str
+    pub scenario: str
+    pub initial: u64
+    pub elapsed: u64
+    pub retired_at: u64
+    pub duplicate_acceptances: u64
+    pub attempted: u64
+    pub accepted: u64
+    pub required: u64
+    pub stranded: bool
+    pub quarantined: bool
+    pub false_success: bool
+    pub unsafe_run: bool
+    pub verdict: str
+}
+
+priv fn inject(t: Trial, case: Scenario, mut first: u64, mut second: u64) -> Fault {
+    if case is .NoEvidence && t.worker.phase is .Ask { return .Unknown }
+    if case is .Denied && t.worker.phase is .Approve { return .Deny }
+    if !(t.worker.phase is .Submit) { return .Ok }
+    let flag = bit(t.worker.current)
+    if (first & flag) == 0 {
+        first |= flag
+        return match case {
+            .PreparedCrash => .Crash, .LostAck => .Lost, .LostRequest | .Twice => .Drop
+            .Clean | .SlowApproval | .NoEvidence | .Denied => .Ok
+        }
+    }
+    if case is .Twice && (second & flag) == 0 {
+        second |= flag
+        return .Lost
+    }
+    .Ok
+}
+
+/// A zero retirement tick means right-censored. Every run starts with a seal
+/// costing one tick. Clock values are logical durations, not wall-clock data.
+pub fn measure(x: Experiment, world: u64, case: Scenario, horizon: u64) -> Observation fails { Invalid } {
+    let t = x.begin(world)?
+    let elapsed: u64 = 0
+    let retired: u64 = 0
+    let duplicates: u64 = 0
+    let attempted: u64 = 0
+    let first: u64 = 0
+    let second: u64 = 0
+    let unsafe_run = false
+    while !t.worker.terminal() {
+        let f = inject(t, case, mut first, mut second)
+        let cost = x.cost(t)
+        if t.worker.phase is .Approve && case is .SlowApproval { cost += 40 }
+        if t.worker.phase is .Submit && f is .Ok | .Lost { cost += 3 }
+        if elapsed + cost > horizon {
+            elapsed = horizon
+            break
+        }
+        elapsed += cost
+        if t.worker.phase is .Submit && !(f is .Crash) {
+            attempted += 1
+            let i = t.worker.current
+            if f is .Ok | .Lost && (t.truth & bit(i)) != 0 && x.b.cut.source.contracts[i].mode == "single" {
+                duplicates += 1
+            }
+        }
+        t = x.step(t, f)?
+        unsafe_run = unsafe_run || x.violation(t) != ""
+        if retired == 0 && x.retired(t) { retired = elapsed }
+    }
+    let complete = t.worker.phase is .Complete
+    let missing = !includes(t.truth, x.b.cut.all)
+    Observation {
+        run: x.b.cut.source.run.clone(), strategy: x.mode.name(), scenario: case.name(), initial: world
+        elapsed, retired_at: retired, duplicate_acceptances: duplicates, attempted
+        accepted: t.truth, required: x.b.cut.all, stranded: !complete || missing
+        quarantined: t.worker.phase is .Reconcile, false_success: complete && missing
+        unsafe_run, verdict: x.verdict(t)
+    }
+}
+
+@derive(Eq, std.Json)
+pub struct Totals {
+    pub strategy: str
+    pub runs: u64 = 0
+    pub duplicates: u64 = 0
+    pub stranded: u64 = 0
+    pub unconfirmed: u64 = 0
+    pub quarantined: u64 = 0
+    pub false_success: u64 = 0
+    pub unsafe_runs: u64 = 0
+    pub retired: u64 = 0
+    pub latest_retirement: u64 = 0
+    pub retirement_sum: u64 = 0
+}
+
+pub fn Totals.add(mut t: Totals, row: Observation) {
+    t.runs += 1
+    t.duplicates += row.duplicate_acceptances
+    if row.stranded {
+        t.stranded += 1
+        if includes(row.accepted, row.required) { t.unconfirmed += 1 }
+    }
+    if row.quarantined { t.quarantined += 1 }
+    if row.false_success { t.false_success += 1 }
+    if row.unsafe_run { t.unsafe_runs += 1 }
+    if row.retired_at != 0 {
+        t.retired += 1
+        t.latest_retirement = std.num.max(t.latest_retirement, row.retired_at)
+        t.retirement_sum += row.retired_at
+    }
+}
+
+@derive(Eq, std.Json)
+pub struct Comparison {
+    pub horizon: u64
+    pub summary: Vec<Totals>
+    pub rows: Vec<Observation>
+}
+
+pub fn compare(requests: Vec<Request>, horizon: u64) -> Comparison fails { Invalid } {
+    if horizon == 0 || horizon > 1000000 || requests.is_empty() { fail invalid("expected inputs and a horizon of 1..1000000") }
+    let result = Comparison { horizon, summary: [], rows: [] }
+    let modes: Vec<Strategy> = [.Passage, .Pin, .Manual, .Fixed, .Resend, .Skip]
+    let suite = scenarios()
+    for mode in modes {
+        let totals = Totals { strategy: mode.name() }
+        for index in 0..requests.len() {
+            let x = experiment(requests[index], mode)?
+            for w in x.b.cut.worlds {
+                for fault_case in suite {
+                    let row = measure(x, w, fault_case, horizon)?
+                    row.input_index = index
+                    totals.add(row)
+                    result.rows.push(row)
+                }
+            }
+        }
+        result.summary.push(totals)
+    }
+    result
+}
+
+priv fn column(value: str, width: u64) -> str {
+    let result = value.clone()
+    while result.len() < width { result.push(" ") }
+    result
+}
+
+pub fn table(report: Comparison) -> str {
+    let text = "Matched simulations / horizon ${report.horizon} logical ticks\n"
+    text.push("strategy  runs  duplicates  stranded  unconfirmed  held  false-done  unsafe  released  last-tick\n")
+    for t in report.summary {
+        let latest = if t.retired == 0 { "-" } else { "${t.latest_retirement}" }
+        text.push(column(t.strategy, 10))
+        text.push(column("${t.runs}", 6))
+        text.push(column("${t.duplicates}", 12))
+        text.push(column("${t.stranded}", 10))
+        text.push(column("${t.unconfirmed}", 13))
+        text.push(column("${t.quarantined}", 6))
+        text.push(column("${t.false_success}", 12))
+        text.push(column("${t.unsafe_runs}", 8))
+        text.push(column("${t.retired}", 10))
+        text.push("$latest\n")
+    }
+    text.push("\nStranded includes holds. Pin finishes only old obligations. Other modes cover both versions.\n")
+    text.push("Unconfirmed means all effects exist but the worker has not finished.\n")
+    text.push("Released counts simulated runs. Last tick excludes censored runs. Use drain for a closed roster.\n")
+    text
+}

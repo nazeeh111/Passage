@@ -1,0 +1,71 @@
+{
+  "histories": [
+    {
+      "old": "trainer-1",
+      "next": "trainer-2",
+      "admission_closed": true,
+      "may_retire": false,
+      "outstanding": [
+        "left",
+        "right"
+      ],
+      "transferred": [],
+      "quarantined": [],
+      "unfinished": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "old": "trainer-1",
+      "next": "trainer-2",
+      "admission_closed": true,
+      "may_retire": false,
+      "outstanding": [
+        "left",
+        "right"
+      ],
+      "transferred": [],
+      "quarantined": [],
+      "unfinished": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "old": "trainer-1",
+      "next": "trainer-2",
+      "admission_closed": true,
+      "may_retire": false,
+      "outstanding": [
+        "left",
+        "right"
+      ],
+      "transferred": [],
+      "quarantined": [],
+      "unfinished": [
+        "left",
+        "right"
+      ]
+    },
+    {
+      "old": "trainer-1",
+      "next": "trainer-2",
+      "admission_closed": true,
+      "may_retire": true,
+      "outstanding": [],
+      "transferred": [
+        "left",
+        "right"
+      ],
+      "quarantined": [],
+      "unfinished": [
+        "left",
+        "right"
+      ]
+    }
+  ],
+  "passage_ticks": 3,
+  "pin_ticks": 17,
+  "manual_ticks": 3
+}

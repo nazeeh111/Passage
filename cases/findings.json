@@ -1,0 +1,7 @@
+[
+  {
+    "run": "GPU-37", "epoch": 19, "seal": "barrier-19",
+    "key": "gpu", "body": "train-a100-r17", "provider": "queue",
+    "result": "found", "evidence": "queue-receipt-341"
+  }
+]

@@ -1,0 +1,6 @@
+Package {
+    name: "queue_demo"
+    entry: "queue_demo.main"
+    deps: [Dep { name: "passage", caps: [] }]
+    caps: [.Env, .Fs, .Stdio]
+}

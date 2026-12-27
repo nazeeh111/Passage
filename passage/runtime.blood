@@ -1,0 +1,285 @@
+namespace passage
+
+/// The worker sees this state only. It never receives an acceptance mask.
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum Stage { Seal, Ask, Transfer, Approve, Prepare, Submit, Inspect, Complete, Reconcile }
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum Stop { None, Evidence, NoFence, Inconclusive, Denied, Uncertain }
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct State {
+    priv phase: Stage
+    priv pc: u64
+    priv done: u64
+    priv grants: u64
+    priv current: u64
+    priv moved: bool
+    priv stop: Stop
+}
+
+pub fn State.stage(s: State) -> Stage { s.phase }
+pub fn State.completed(s: State) -> u64 { s.done }
+pub fn State.granted(s: State) -> u64 { s.grants }
+pub fn State.retired(s: State) -> bool { s.moved }
+pub fn State.terminal(s: State) -> bool { s.phase is .Complete | .Reconcile }
+pub fn State.position(s: State) -> u64 { s.pc }
+pub fn State.effect(s: State) -> u64 { s.current }
+
+/// A revision binds a response to one outstanding instruction, not to the
+/// provider's durable idempotency key. The latter must survive all retries.
+@derive(Eq, std.Json)
+pub struct Command {
+    pub run: str
+    pub epoch: u64
+    pub revision: u64
+    pub action: str
+    pub key: str = ""
+    pub provider: str = ""
+    pub body: str = ""
+    pub rule: str = ""
+    pub probe: str = ""
+}
+
+@derive(Eq, std.Json)
+pub struct Reply {
+    pub command: Command
+    pub result: str
+    pub evidence: str
+}
+
+@derive(Eq, std.Json)
+pub struct Journal {
+    pub program: Program
+    pub records: Vec<Reply>
+}
+
+/// Only start and recovery can create sessions. A caller must serialize and
+/// durably append each record before issuing the next command.
+pub struct Session {
+    priv bridge: Bridge
+    priv state: State
+    priv records: Vec<Reply>
+    priv poisoned: bool
+    priv restarted: bool
+}
+
+priv fn initial(b: Bridge) -> State {
+    State {
+        phase: .Seal, pc: 0, done: b.cut.done, grants: b.cut.granted
+        current: 0, moved: false, stop: .None
+    }
+}
+
+pub fn start(move b: Bridge) -> Session {
+    let state = initial(b)
+    Session { bridge: b, state, records: [], poisoned: false, restarted: false }
+}
+
+pub fn Session.state(s: Session) -> State { s.state }
+pub fn Session.bridge(s: Session) -> view Bridge { s.bridge }
+pub fn Session.revision(s: Session) -> u64 { s.records.len() }
+pub fn Session.journal(s: Session) -> Journal {
+    Journal { program: s.bridge.program.clone(), records: s.records.clone() }
+}
+
+priv fn stop(mut s: State, why: Stop) {
+    s.phase = .Reconcile
+    s.stop = why
+}
+
+priv fn enter(b: Bridge, mut s: State, pc: u64) {
+    s.pc = pc
+    let ins = b.program.code[pc]
+    if ins.op == "ask" { s.phase = .Ask }
+    else if ins.op == "transfer" { s.phase = .Transfer }
+    else { stop(mut s, .Evidence) }
+}
+
+/// Run ready work ahead of an independent approval wait. An installed bridge
+/// owns all remaining work, including keys absent from the target workflow.
+priv fn ready(b: Bridge, mut s: State) {
+    if s.done == b.cut.all {
+        s.phase = .Complete
+        return
+    }
+    let waiting = false
+    for i in b.program.code[s.pc].order {
+        if (s.done & bit(i)) != 0 || !includes(s.done, b.cut.deps[i]) { continue }
+        if includes(s.grants, b.cut.gates[i]) {
+            s.current = i
+            s.phase = .Prepare
+            return
+        }
+        if !waiting {
+            s.current = i
+            waiting = true
+        }
+    }
+    // The checked order supplies at least one ready predecessor.
+    s.phase = .Approve
+}
+
+priv fn needed(b: Bridge, s: State) -> u64 {
+    let gates = b.cut.gates[s.current]
+    for i in 0..b.cut.rules.len() {
+        if (gates & bit(i)) != 0 && (s.grants & bit(i)) == 0 { return i }
+    }
+    b.cut.rules.len()
+}
+
+priv fn operation(b: Bridge, s: State, revision: u64) -> Command {
+    let action = match s.phase {
+        .Seal => "seal", .Ask => "ask", .Transfer => "transfer", .Approve => "approve"
+        .Prepare => "prepare", .Submit => "submit", .Inspect => "inspect"
+        .Complete => "complete", .Reconcile => "reconcile"
+    }
+    let req = b.cut.source
+    let cmd = Command { run: req.run.clone(), epoch: req.epoch, revision, action }
+    if s.phase is .Ask {
+        cmd.probe = req.probes[b.program.code[s.pc].query].name.clone()
+    }
+    if s.phase is .Approve | .Prepare | .Submit | .Inspect {
+        let effect = req.contracts[s.current]
+        cmd.key = effect.key.clone()
+        cmd.provider = effect.provider.clone()
+        cmd.body = effect.body.clone()
+    }
+    if s.phase is .Approve { cmd.rule = b.cut.rules[needed(b, s)].gate.clone() }
+    cmd
+}
+
+pub fn Session.command(s: Session) -> Command {
+    let cmd = operation(s.bridge, s.state, s.records.len())
+    if s.poisoned { cmd.action = "reload" }
+    cmd
+}
+
+pub fn Session.reason(s: Session) -> str {
+    match s.state.stop {
+        .None => ""
+        .Evidence => reasons(s.bridge.program.code[s.state.pc].reasons)
+        .NoFence => "old generation not sealed"
+        .Inconclusive => "probe unavailable or nonfinal"
+        .Denied => "required approval denied"
+        .Uncertain => "open single-shot attempt lacks a final receipt"
+    }
+}
+
+/// Small-step worker semantics shared with the simulator. Crash discards the
+/// one-use right to submit. Only Inspect can close an interrupted prepare.
+priv fn transition(b: Bridge, s: State, result: str) -> State fails { Invalid } {
+    if s.terminal() { fail invalid("terminal session") }
+    let n = s
+    if result == "crash" || result == "retry" {
+        if s.phase is .Submit { n.phase = .Inspect }
+        return n
+    }
+    match s.phase {
+        .Seal => {
+            if result == "sealed" { enter(b, mut n, 0) }
+            else if result == "unknown" { stop(mut n, .NoFence) }
+            else { fail invalid("expected generation fence") }
+        }
+        .Ask => {
+            let ins = b.program.code[s.pc]
+            if result == "yes" { enter(b, mut n, ins.yes) }
+            else if result == "no" { enter(b, mut n, ins.no) }
+            else if result == "unknown" { stop(mut n, .Inconclusive) }
+            else { fail invalid("expected final probe result") }
+        }
+        .Transfer => {
+            if result != "installed" { fail invalid("expected atomic installation") }
+            n.done = b.program.code[s.pc].adopt
+            n.moved = true
+            ready(b, mut n)
+        }
+        .Approve => {
+            if result == "grant" {
+                n.grants |= bit(needed(b, s))
+                ready(b, mut n)
+            } else if result == "deny" { stop(mut n, .Denied) }
+            else { fail invalid("expected scoped grant or denial") }
+        }
+        .Prepare => {
+            if result != "prepared" { fail invalid("expected durable intent") }
+            n.phase = .Submit
+        }
+        .Submit => {
+            if result == "accepted" {
+                n.done |= bit(s.current)
+                ready(b, mut n)
+            } else if result == "lost" { n.phase = .Inspect }
+            else { fail invalid("expected acceptance or loss") }
+        }
+        .Inspect => {
+            let contract = b.cut.source.contracts[s.current]
+            if result == "unknown" {
+                if contract.mode == "keyed" { n.phase = .Prepare }
+                else { stop(mut n, .Uncertain) }
+            } else if contract.recovery != "final" {
+                fail invalid("contract cannot attest a final inspection")
+            } else if result == "found" {
+                n.done |= bit(s.current)
+                ready(b, mut n)
+            } else if result == "absent" { n.phase = .Prepare }
+            else { fail invalid("expected attempt inspection") }
+        }
+        .Complete | .Reconcile => fail invalid("terminal session")
+    }
+    n
+}
+
+priv fn check_reply(s: Session, r: Reply) -> State fails { Invalid } {
+    if r.command != operation(s.bridge, s.state, s.records.len()) { fail invalid("stale or misbound reply") }
+    if !token(r.evidence) { fail invalid("missing evidence reference") }
+    if r.result == "accepted" || r.result == "found" {
+        for h in s.bridge.cut.source.history {
+            if h.kind == "ack" && h.value == r.evidence { fail invalid("receipt reused from old history") }
+        }
+        for prior in s.records {
+            if (prior.result == "accepted" || prior.result == "found") && prior.evidence == r.evidence {
+                fail invalid("receipt reused across effects")
+            }
+        }
+    }
+    transition(s.bridge, s.state, r.result)?
+}
+
+/// Record a correlated observation. Invalid replies leave both log and state unchanged.
+pub fn Session.record(mut s: Session, reply: Reply) fails { Invalid } {
+    if s.poisoned { fail invalid("reload the authoritative journal after a failed operation") }
+    let n = check_reply(s, reply)?
+    s.records.push(reply.clone())
+    // A manual record accepts responsibility for persisting the entire new
+    // prefix, including any restart marker. A later tick must not append it.
+    s.restarted = false
+    s.state = n
+}
+
+/// Validate every recorded response against the trusted request and program.
+/// This is read-only replay. A replay cannot reissue a prepared submission.
+priv fn reconstruct(r: Request, j: Journal) -> Session fails { Invalid } {
+    let b = load(r, j.program)?
+    let s = start(move b)
+    for reply in j.records { s.record(reply)? }
+    s
+}
+
+pub fn recover(r: Request, j: Journal) -> Session fails { Invalid } {
+    let s = reconstruct(r, j)?
+    if s.state.phase is .Submit {
+        let lost = Reply { command: s.command(), result: "crash", evidence: "restart" }
+        s.record(lost)?
+        s.restarted = true
+    }
+    s
+}
+
+/// Accept a correlated reply to a previously issued command. Unlike recovery,
+/// this path never republishes the outstanding command on restart.
+pub fn answer(r: Request, j: Journal, reply: Reply) -> Session fails { Invalid } {
+    let s = reconstruct(r, j)?
+    s.record(reply)?
+    s
+}

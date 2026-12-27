@@ -1,0 +1,8 @@
+{
+  "run": "GPU-37",
+  "epoch": 19,
+  "grants": [
+    { "key": "gpu", "gate": "budget-v2" },
+    { "key": "publish", "gate": "quality-v2" }
+  ]
+}

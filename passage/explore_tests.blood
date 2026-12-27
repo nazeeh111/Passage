@@ -1,0 +1,25 @@
+namespace passage
+
+test "all GPU prefixes reach completion or an explicit hold after faults cease" {
+    let x = experiment(observed(), .Passage)?
+    let result = explore(x, 1000)?
+    assert result.counterexample.is_none()
+    assert result.completions >= 2
+    assert result.holds > 0
+    assert result.recovery_checked == result.states
+    assert (try explore(x, 2)).is_err()
+}
+
+test "BFS rediscovers and replays five unsafe controls" {
+    let r = observed()
+    r.next.steps[0].gates.push("cost-owner")
+    let controls: Vec<Strategy> = [.Resend, .Skip, .BlindRetry, .BypassGate, .NoFence]
+    for mode in controls {
+        let x = experiment(r, mode)?
+        let searched = explore(x, 1000)?
+        assert searched.counterexample.is_some()
+        if searched.counterexample is .Some(example) {
+            assert replay(example)?.contains(example.expected)
+        }
+    }
+}

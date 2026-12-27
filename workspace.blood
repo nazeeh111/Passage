@@ -1,0 +1,4 @@
+Workspace {
+    members: ["passage", "cmd", "examples", "checks", "queue"]
+    toolchain: "0.0.24"
+}

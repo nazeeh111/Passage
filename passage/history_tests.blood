@@ -1,0 +1,23 @@
+namespace passage
+
+priv fn gpu() -> Request {
+    let send = Step { name: "train", key: "job7", body: "model-a" }
+    Request {
+        run: "run-7", epoch: 4, policy: "prospective"
+        old: Workflow { version: "v1", steps: [send.clone()] }
+        next: Workflow { version: "v2", steps: [send] }
+        contracts: [Contract { key: "job7", provider: "gpu", body: "model-a", mode: "single", recovery: "final" }]
+        history: [Event { kind: "send", key: "job7", value: "model-a" }]
+        probes: []
+    }
+}
+
+test "the same worker log admits two provider histories" {
+    let r = gpu()
+    let c = prepare(r)?
+    assert c.worlds().len() == 2
+    assert c.worlds()[0] == 0
+    assert c.worlds()[1] == 1
+    let text = std.json.encode(r)
+    assert std.json.decode<Request>(text)? == r
+}

@@ -1,0 +1,105 @@
+namespace examples
+
+// Exhaustive tiny-program oracle. Enumerate 3 x 3 terminal actions, including
+// cases where compatibility overlaps. No compiler conflict graph is used.
+priv fn legal(mode: str, present: bool, choice: u64, authorized: bool) -> bool {
+    if choice == 0 { return !present }
+    if choice == 1 { return present }
+    mode == "keyed" && authorized
+}
+
+priv fn actions(r: passage.Request, w: u64) -> u64 {
+    let mask: u64 = 0
+    let option: u64 = 1
+    for a in 0..3 {
+        for b in 0..3 {
+            let step = r.next.steps[1]
+            let can_b = step.gates.is_empty() && (step.after.is_empty() || a == 1)
+            if legal(r.contracts[0].mode, w % 2 == 1, a, true) && legal(r.contracts[1].mode, w >= 2, b, can_b) {
+                mask |= option
+            }
+            option *= 2
+        }
+    }
+    mask
+}
+
+priv fn equivalent(sensors: Vec<passage.Probe>, left: u64, right: u64, receipts: u64) -> bool {
+    if ((left ^ right) & receipts) != 0 { return false }
+    for q in sensors {
+        if observes(q, left) != observes(q, right) { return false }
+    }
+    true
+}
+
+priv fn feasible(r: passage.Request, choices: Vec<u64>, receipts: u64) -> Vec<u64> {
+    let allowed: Vec<u64> = []
+    for i in 0..4 {
+        let common = choices[i]
+        for j in 0..4 {
+            if equivalent(r.probes, i, j, receipts) { common &= choices[j] }
+        }
+        // The tenth action is hold. It cannot be chosen for a solvable class.
+        allowed.push(if common == 0 { 512 } else { choices[i] })
+    }
+    allowed
+}
+
+priv fn optimal(sensors: Vec<passage.Probe>, worlds: Vec<u64>, choices: Vec<u64>) -> u64 {
+    let common: u64 = 1023
+    for w in worlds { common &= choices[w] }
+    if common != 0 { return 0 }
+    let best = std.u64.MAX
+    for q in sensors {
+        let left: Vec<u64> = []
+        let right: Vec<u64> = []
+        for w in worlds {
+            if observes(q, w) { right.push(w) } else { left.push(w) }
+        }
+        if left.is_empty() || right.is_empty() { continue }
+        let cost = q.cost + std.num.max(optimal(sensors, left, choices), optimal(sensors, right, choices))
+        best = std.num.min(best, cost)
+    }
+    best
+}
+
+test "all tiny terminal programs agree on coverage, cost and missing evidence" {
+    let catalog = adaptive()
+    for policy in 0..16 {
+        for inventory in 0..16 {
+            let r = adaptive()
+            if (policy & 1) != 0 { r.contracts[0].mode = "keyed" }
+            if (policy & 2) != 0 { r.contracts[1].mode = "keyed" }
+            if (policy & 4) != 0 { r.next.steps[1].after = ["A"] }
+            if (policy & 8) != 0 { r.next.steps[1].gates = ["manager"] }
+            r.probes.clear()
+            let bit: u64 = 1
+            for q in catalog.probes {
+                if (inventory & bit) != 0 { r.probes.push(q.clone()) }
+                bit *= 2
+            }
+            let choices: Vec<u64> = []
+            for w in 0..4 { choices.push(actions(r, w)) }
+            let available = feasible(r, choices, 0)
+            let moves: u64 = 0
+            for mask in available {
+                if mask != 512 { moves += 1 }
+            }
+            let required: u64 = 2
+            for extra in 0..4 {
+                if !feasible(r, choices, extra).contains(512) {
+                    required = extra % 2 + extra / 2
+                    break
+                }
+            }
+            let bridge = passage.compile(r) catch {
+                passage.Invalid { message } => fail passage.Invalid { message: "policy $policy inventory $inventory: $message" }
+            }
+            let proof = passage.prove_price(bridge.input())?
+            passage.check_price(bridge, proof)?
+            assert bridge.program().migratable == moves
+            assert bridge.program().worst_cost == optimal(r.probes, [0, 1, 2, 3], available)
+            assert passage.advise(bridge.input()).minimum_receipts == required
+        }
+    }
+}

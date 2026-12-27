@@ -1,0 +1,26 @@
+namespace examples
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, passage.Invalid } {
+    let args = std.os.args()
+    if args.len() == 1 && args[0] == "cohort" {
+        std.sys.Stdio.write_out("${passage.json(cohort()?)}\n")?
+        return
+    }
+    if args.len() == 1 && args[0] == "roster" {
+        let f = passage.Fleet { barrier: "demo-admission-closed", runs: [gpu()] }
+        std.sys.Stdio.write_out("${passage.json(f)}\n")?
+        return
+    }
+    if args.len() == 1 {
+        let r = sample(args[0])?
+        std.sys.Stdio.write_out("${passage.json(r)}\n")?
+        return
+    }
+    let no_receipt = passage.compile(sample("blind")?)?
+    let with_receipt = passage_image.bind(gpu())?
+    std.sys.Stdio.write_out(passage.histories(no_receipt))?
+    std.sys.Stdio.write_out(passage.explain(no_receipt))?
+    std.sys.Stdio.write_out("\nWITH A FINAL PROVIDER ANSWER\n")?
+    std.sys.Stdio.write_out(passage.histories(with_receipt))?
+    std.sys.Stdio.write_out(passage.explain(with_receipt))?
+}

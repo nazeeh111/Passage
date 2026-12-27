@@ -1,0 +1,167 @@
+namespace queue_demo
+
+test "two durable files lose a reply across a service failure without repeating the job" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.new()?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let dir = tmp.path()
+        let r = read<passage.Request>("cases/gpu.json")?
+        let grants = read<Authorization>("cases/grants.json")?
+        seed(r, 1, dir)?
+        let stopped = try {
+            let _ = execute(r, dir, grants, true)?
+            false
+        } catch {
+            passage.Invalid { message } => message == "interrupted after queue commit"
+            _ => ?
+        }
+        assert stopped
+        let q = read<Queue>(tmp.join("queue.json")?)?
+        assert q.calls == 1
+        assert q.receipts.len() == 2
+        let worker = read<passage.Journal>(tmp.join("worker.json")?)?
+        let rebuilt = passage.recover(r, worker)?
+        assert rebuilt.command().action == "inspect"
+        assert rebuilt.command().key == "gpu"
+        let old = rebuilt.command()
+        old.epoch -= 1
+        old.action = "submit"
+        assert (try accept(mut q, old, r.contracts[1])).is_err()
+        let done = execute(r, dir, grants, false)?
+        assert done.contains("inspect gpu")
+        assert !done.contains("submit gpu")
+        assert done.contains("complete  queue calls=4  receipts=5")
+        let again = execute(r, dir, grants, false)?
+        assert again.contains("complete  queue calls=4  receipts=5")
+        let log = read<passage.Journal>(tmp.join("worker.json")?)?
+        let roster = passage.Fleet { barrier: "closed", runs: [r] }
+        assert passage.drain(roster, [log])?.may_retire
+    }
+}
+
+test "bounded receipt references survive a long key and an occupied generated name" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.new()?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let r = read<passage.Request>("cases/rename.json")?
+        let key = ""
+        for _i in 0..128 { key.push("g") }
+        r.contracts[1].key = key.clone()
+        r.old.steps[1].key = key.clone()
+        r.next.steps[1].key = key.clone()
+        r.old.steps[2].after[0] = key.clone()
+        r.next.steps[2].after[0] = key.clone()
+        r.probes[0].keys[0] = key.clone()
+        for e in mut r.history {
+            if e.key == "gpu" { e.key = key.clone() }
+            if e.kind == "ack" { e.value = "row-1-0" }
+        }
+        let auth = Authorization { run: r.run.clone(), epoch: r.epoch, grants: [] }
+        seed(r, 1, tmp.path())?
+        let stopped = try {
+            let _ = execute(r, tmp.path(), auth, true)?
+            false
+        } catch {
+            passage.Invalid { message } => message == "interrupted after queue commit"
+            _ => ?
+        }
+        assert stopped
+        let q = read<Queue>(tmp.join("queue.json")?)?
+        assert q.receipts[1].token == "row-1-1"
+        assert execute(r, tmp.path(), auth, false)?.contains("complete  queue calls=3  receipts=4")
+        let stored = read<Queue>(tmp.join("queue.json")?)?
+        assert stored.receipts[1].token == q.receipts[1].token
+    }
+}
+
+test "old malformed provider tokens can be inspected without rewriting the queue" {
+    let r = provide { std.sys.SystemFs } { read<passage.Request>("cases/gpu.json")? }
+    let q = prepare_queue(r, 3)?
+    let duplicate = q.receipts[0].token.clone()
+    q.receipts[1].token = duplicate
+    let token = lookup(q, "gpu") ?? ""
+    assert token == "row-1-0"
+    assert token != q.receipts[0].token
+    assert q.receipts[1].token == q.receipts[0].token
+}
+
+priv layer LostAppendResponse(move boundary: str, after: bool): passage.Ledger needs { passage.Ledger } {
+    fn append(source: passage.Request, record: passage.Reply, next: passage.State) fails { passage.Invalid } {
+        if record.result == boundary && !after { fail error("append never landed") }
+        passage.Ledger.append(source, record, next)?
+        if record.result == boundary && after { fail error("response vanished after checkpoint") }
+    }
+}
+
+priv fn test_append(boundary: str, after: bool) needs { std.sys.Fs, std.sys.Env, std.test.Asserts }
+    fails { std.sys.IoError, passage.Invalid } {
+    let dir = std.r#test.TempDir.new()?
+    defer std.r#test.TempDir.close_quiet(move dir)
+    let r = read<passage.Request>("cases/gpu.json")?
+    let auth = read<Authorization>("cases/grants.json")?
+    seed(r, 1, dir.path())?
+    let p = dir.join("queue.json")?
+    let log = dir.join("worker.json")?
+    let s = passage.recover(r, read<passage.Journal>(log)?)?
+    let prefix: u64 = if boundary == "prepared" { 4 } else { 5 }
+    provide {
+        LocalQueue(p.clone(), auth.clone(), false), Checkpoint(log.clone())
+        LostAppendResponse(boundary.clone(), after)
+    } {
+        for _i in 0..prefix { passage.tick(mut s)? }
+        if boundary == "crash" {
+            // Losing the worker immediately after prepare creates a marker
+            // that tick must persist before requesting a provider inspection.
+            s = passage.recover(r, read<passage.Journal>(log)?)?
+            assert s.command().action == "inspect"
+        }
+        let failed = try {
+            passage.tick(mut s)?
+            "unexpected success"
+        } catch { passage.Invalid { message } => message }
+        if after { assert failed == "response vanished after checkpoint" }
+        else { assert failed == "append never landed" }
+        assert s.command().action == "reload"
+        assert (try passage.tick(mut s)).is_err()
+    }
+    let persisted = read<passage.Journal>(log)?
+    let count: u64 = if after { prefix + 1 } else { prefix }
+    assert persisted.records.len() == count
+    let reloaded = passage.recover(r, persisted)?
+    if boundary == "accepted" && after {
+        assert reloaded.command().key == "collect"
+        assert reloaded.command().action == "prepare"
+    } else if boundary == "prepared" && !after {
+        assert reloaded.command().action == "prepare"
+        assert reloaded.command().key == "gpu"
+    } else { assert reloaded.command().action == "inspect" }
+    let done = execute(r, dir.path(), auth, false)?
+    assert done.contains("submit gpu") == (boundary != "accepted")
+    assert done.contains("complete  queue calls=4  receipts=5")
+    let again = execute(r, dir.path(), auth, false)?
+    assert again == "complete  queue calls=4  receipts=5  retired=true\n"
+}
+
+test "storage failure before the intent commit" {
+    provide { std.sys.Host } { test_append("prepared", false)? }
+}
+
+test "storage failure after the intent commit" {
+    provide { std.sys.Host } { test_append("prepared", true)? }
+}
+
+test "storage failure before the restart marker commit" {
+    provide { std.sys.Host } { test_append("crash", false)? }
+}
+
+test "storage failure after the restart marker commit" {
+    provide { std.sys.Host } { test_append("crash", true)? }
+}
+
+test "storage failure before the acceptance commit" {
+    provide { std.sys.Host } { test_append("accepted", false)? }
+}
+
+test "storage failure after the acceptance commit" {
+    provide { std.sys.Host } { test_append("accepted", true)? }
+}

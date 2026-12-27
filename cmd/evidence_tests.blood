@@ -1,0 +1,13 @@
+namespace passage_cli
+
+test "published observations regenerate byte for byte with all controls" {
+    provide { std.sys.SystemFs } {
+        let rows = run([
+            "csv", "100", "cases/gpu.json", "cases/blind.json", "cases/strict.json", "cases/keyed.json"
+            "cases/opaque.json", "cases/adaptive.json", "cases/partial.json", "cases/overlap.json"
+        ])?
+        assert rows == std.sys.Fs.read_text("results/matrix.csv")?
+        let rename = run(["csv", "100", "cases/rename.json"])?
+        assert rename == std.sys.Fs.read_text("results/rename.csv")?
+    }
+}

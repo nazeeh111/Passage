@@ -1,0 +1,129 @@
+namespace examples
+
+priv fn event(kind: str, key: str, value: str) -> passage.Event {
+    passage.Event { kind: kind.clone(), key: key.clone(), value: value.clone() }
+}
+
+/// Acknowledging submission and waiting for the training result are distinct.
+/// GPU-37 is unique in the provider ledger for this run.
+pub fn gpu() -> passage.Request {
+    let stage = passage.Step { name: "freeze-input", key: "stage", body: "dataset-91" }
+    let train = passage.Step {
+        name: "queue-training", key: "gpu", body: "train-a100-r17"
+        after: ["stage"], gates: ["owner-v1"]
+    }
+    let collect = passage.Step {
+        name: "wait-for-output", key: "collect", body: "artifact-91", after: ["gpu"]
+    }
+    let release = passage.Step {
+        name: "release-reservation", key: "release", body: "reservation-12", after: ["collect"]
+    }
+    let updated = passage.Step {
+        name: "submit-training", key: "gpu", body: "train-a100-r17"
+        after: ["stage"], gates: ["budget-v2"]
+    }
+    let publish = passage.Step {
+        name: "publish-model", key: "publish", body: "model-91", after: ["collect"], gates: ["quality-v2"]
+    }
+    passage.Request {
+        run: "GPU-37", epoch: 19, policy: "prospective"
+        old: passage.Workflow { version: "trainer-1", steps: [stage.clone(), train, collect.clone(), release] }
+        next: passage.Workflow { version: "trainer-2", steps: [stage, updated, collect, publish] }
+        contracts: [
+            passage.Contract { key: "stage", body: "dataset-91", mode: "keyed", provider: "blobs", recovery: "final" }
+            passage.Contract { key: "gpu", body: "train-a100-r17", mode: "single", provider: "queue", recovery: "final" }
+            passage.Contract { key: "collect", body: "artifact-91", mode: "keyed", provider: "results", recovery: "final" }
+            passage.Contract { key: "release", body: "reservation-12", mode: "keyed", provider: "capacity", recovery: "final" }
+            passage.Contract { key: "publish", body: "model-91", mode: "keyed", provider: "registry", recovery: "final" }
+        ]
+        history: [
+            event("send", "stage", "dataset-91"), event("ack", "stage", "receipt-991")
+            event("grant", "gpu", "owner-v1"), event("send", "gpu", "train-a100-r17")
+            event("timeout", "gpu", "ack-lost")
+        ]
+        probes: [passage.Probe { name: "sealed-queue", keys: ["gpu"], threshold: 1, cost: 1 }]
+    }
+}
+
+/// Ask about A first. If absent, ANY reveals B. If accepted, BOTH reveals B.
+/// A nonadaptive observer must purchase all three cheap predicates.
+pub fn adaptive() -> passage.Request {
+    let a = passage.Step { name: "allocate", key: "A", body: "A1" }
+    let b = passage.Step { name: "reserve", key: "B", body: "B1" }
+    let join = passage.Step { name: "finalize", key: "C", body: "C1", after: ["A", "B"] }
+    passage.Request {
+        run: "dual-lease", epoch: 3, policy: "prospective"
+        old: passage.Workflow { version: "v1", steps: [a.clone(), b.clone()] }
+        next: passage.Workflow { version: "v2", steps: [a, b, join] }
+        contracts: [
+            passage.Contract { key: "A", body: "A1", mode: "single", provider: "allocator", recovery: "final" }
+            passage.Contract { key: "B", body: "B1", mode: "single", provider: "allocator", recovery: "final" }
+            passage.Contract { key: "C", body: "C1", mode: "keyed", provider: "pipeline", recovery: "final" }
+        ]
+        history: [event("send", "A", "A1"), event("send", "B", "B1")]
+        probes: [
+            passage.Probe { name: "A-status", keys: ["A"], threshold: 1, cost: 1 }
+            passage.Probe { name: "any", keys: ["A", "B"], threshold: 1, cost: 1 }
+            passage.Probe { name: "both", keys: ["A", "B"], threshold: 2, cost: 1 }
+            passage.Probe { name: "B-archive", keys: ["B"], threshold: 1, cost: 9 }
+        ]
+    }
+}
+
+pub fn sample(name: str) -> passage.Request fails { passage.Invalid } {
+    if name == "adaptive" { return adaptive() }
+    if name == "frontier" { return frontier() }
+    if name == "rename" {
+        let r = gpu()
+        r.run = "rename-only"
+        r.contracts = r.contracts.slice(0, 4)
+        r.next.steps = r.old.steps.clone()
+        r.next.steps[1].name = "submit-training"
+        return r
+    }
+    if name == "collision" {
+        let r = adaptive()
+        r.run = "overlapping-actions"
+        r.contracts[0].mode = "keyed"
+        r.contracts[1].mode = "keyed"
+        r.next.steps[1].after.push("A")
+        r.probes = [passage.Probe { name: "any", keys: ["A", "B"], threshold: 1, cost: 1 }]
+        return r
+    }
+    if name == "overlap" {
+        let r = adaptive()
+        r.run = "dependent-leases"
+        r.contracts[1].mode = "keyed"
+        r.next.steps[1].after.push("A")
+        r.probes = [passage.Probe { name: "A-status", keys: ["A"], threshold: 1, cost: 1 }]
+        return r
+    }
+    if name == "partial" {
+        let r = adaptive()
+        r.run = "incomplete-lease-log"
+        r.probes = [passage.Probe { name: "any", keys: ["A", "B"], threshold: 1, cost: 1 }]
+        return r
+    }
+    let r = gpu()
+    if name == "gpu" { return r }
+    if name == "blind" {
+        r.probes.clear()
+        return r
+    }
+    if name == "strict" {
+        r.policy = "strict"
+        return r
+    }
+    if name == "opaque" {
+        r.contracts[1].recovery = "opaque"
+        return r
+    }
+    if name == "keyed" {
+        r.probes.clear()
+        r.contracts[1].mode = "keyed"
+        r.contracts[1].recovery = "opaque"
+        r.next.steps[1].gates.clear()
+        return r
+    }
+    fail passage.Invalid { message: "unknown sample '$name'" }
+}
